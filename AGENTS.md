@@ -1769,39 +1769,44 @@ pink or coloured dots/icons and the words are still not showing up", with a requ
 whatever threshold governs when the words appear. **There is no such threshold.** The two props
 that exist choose which CATEGORIES get drawn, and nothing in them governs label text.
 
-**But the reason OUR map has no labels is an open question, and the answer first recorded here was
-wrong.** This section used to say Apple declines to label places inside Walt Disney World because
-it is private land with few named footprints. The owner then opened Apple Maps on the same phone,
-in the same place, and read the names off the same landmark pins. The label engine is willing.
-Something about this map is stopping it. Three candidates, cheapest discriminator first:
+**It is the layer, and nothing of ours.** Tested on a device on 2026-11-25: on the standard layer
+Apple's points of interest show their names, and switching that same screen to satellite loses the
+text while keeping the icons. Same pins, same filter, same zoom, same session — the only thing that
+changes is the map configuration, so the configuration is the variable. That is the candidate this
+file ranked LAST yesterday, and it ranked the other two above it on reasoning that the test has now
+killed:
 
-1. **Our own annotations.** Every marker this app draws is `displayPriority: required` — that is
-   `react-native-maps`' default, applied in `RNMapsMarkerView.mm` on the Fabric path, and
-   `MKAnnotationView`'s own default below it, so it holds either way. Required annotations are the
-   ones MapKit must never hide, and 30 to 50 of them are on screen at park zoom, each with a name
-   chip of ours beside it. A map whose canvas is already claimed has nowhere to put a label. One
-   forum report matches the symptom exactly — "with custom annotations on the map, the map
-   displays with no text", and with none, "I get road and location names" — but it is WatchKit,
-   anecdotal, and carries no reply from Apple. Test it by filtering to a sparse area (ESPN Sports
-   has 3 venues, Blizzard Beach 9) and looking at empty ground with Landmarks on.
-2. **The include-list filter itself.** Apple Maps applies no filter. Test it by sending an empty
-   array with the boolean true, which `AIRMap.mm` turns into `filterIncludingAllCategories` — the
-   unfiltered behaviour. If the names come back, the include list is implicated. Expect every
-   restaurant to be labelled twice while the test is up; that is the state `POI_FILTER` exists to
-   prevent, so it is a diagnostic and not a candidate shipping state.
-3. **The imagery configuration.** Every report of this has said satellite, which made it the first
-   suspect — but the comparison turned out to be satellite to satellite. Apple Maps draws the names
-   over its own imagery, on the same phone, in the same place. So imagery is not the obstacle in
-   itself, and what is left of this candidate is narrower: whether `MKHybridMapConfiguration` as
-   this library installs it behaves like whatever Maps.app uses for satellite. Switching to the
-   standard layer with Landmarks on is still worth doing, because an answer either way narrows the
-   other two.
+- **Not our annotations.** Every marker we draw is `displayPriority: required` and 30 to 50 are on
+  screen at park zoom, which was a good story — but they are identically on screen on the standard
+  layer, where the names appear anyway. Collision with our pins cannot be the cause of something
+  that only happens on one of two layers that have the same pins.
+- **Not the include-list filter.** `POI_FILTER` is applied to whichever configuration is installed,
+  by the same code path in `AIRMap.mm`, with the same 18 categories either way. The names come back
+  on standard with the filter still on. The filter selects categories and does not touch text, as
+  the documentation said all along.
 
-**The one lever, and it is indirect.** `Marker` takes `displayPriority` (`required` | `high` |
-`low`, default `required`). It cannot turn Apple's words on; what it can do is make our pins yield
-in the collision, which also lets MapKit HIDE our pins — the wrong trade for a catalog whose pins
-are the product. Only worth reaching for if candidate 1 is confirmed, and worth seeing on a device
-before choosing.
+So: `MKStandardMapConfiguration` names points of interest and `MKHybridMapConfiguration` does not,
+at least as this library installs them, and `mapType="hybrid"` is what our satellite layer is —
+`RCTConvert+AirMap.m` maps it to `MKMapTypeHybrid`, confirmed in the source rather than inferred
+from the icons. Neither configuration class has a label property, so there is no prop to turn this
+on with. **Do not go looking for one. It has now been looked for three times.**
+
+**One refinement is still open, and it is the only one worth a device.** Hybrid labels have to be
+legible over photography, so they carry more weight and halo than their standard-layer
+counterparts and may simply need more room to place. If that is what is happening, the names are
+not absent so much as outbid. Test it on SATELLITE specifically: filter to a sparse area — ESPN
+Sports has 3 venues, Blizzard Beach 9 — and look at bare ground away from our pins. Names there
+means hybrid labels exist and lose a collision our pins win; nothing there means hybrid does not
+name points of interest at all. It is a distinction with one consequence: only the first version
+has even a theoretical fix, `displayPriority` on our markers, and that fix lets MapKit hide our
+own pins, which is the wrong trade for a catalog whose pins are the product.
+
+**Maps.app is not a counter-example, and this is where the earlier reasoning went wrong.** The
+owner read those names off satellite in Maps.app on the same phone, which is what demoted this
+candidate in the first place. It should not have. Maps.app is not required to render through a
+public `MKMapConfiguration`, and the fact that Apple's own app can do something is not evidence
+that the framework exposes it. A capability has to be in the API to be reachable, and "I can see it
+in Maps" is not an API.
 
 **The nearest thing to an Apple answer, and read it narrowly.** Forum thread 104732, accepted
 answer from an Apple DTS engineer: "Selecting a system provided point of interest is not
@@ -1815,17 +1820,24 @@ system POI is possible now, with a property this library never sets on the Apple
 second sentence is about which PLACES to show, not about label text; it is not an answer to this
 question. What it is good for is the shape of Apple's advice, which has not changed: when you want
 specific named places on the map, you find them and you draw them. That is the same conclusion the
-current documentation reaches by omission.
+current documentation reaches by omission, and it is `map-labels.ts`, which already draws on both
+layers — so the venues this app is actually about are named on satellite regardless of what Apple
+does.
 
-So whatever the outcome of the three candidates, naming things ourselves stays the load-bearing
-answer, and that is `map-labels.ts`. The candidates matter for one reason only: if our own
-annotations are what suppress Apple's labels, that is a trade we are making without having chosen
-it, and it should be chosen.
+**What is left to decide is a product question, not a technical one.** On satellite, Apple's eight
+pink entertainment categories are mute icons: `amusementPark`, `aquarium`, `zoo`, `stadium`,
+`theater`, `movieTheater`, `museum`, `landmark`. On standard they carry their names and are
+useful. The array's identity is already keyed on the layer, so the two layers CAN be given
+different filters — the full 18 on standard, fewer on satellite — and that is the one change this
+investigation actually licenses. It has not been made yet; it needs an owner's decision about
+whether a silent pin over a building you can already see in the imagery is orientation or clutter.
+Note what this is not: it is not the earlier global trim, which was made on a false premise and
+reverted. A layer-scoped trim rests on a measurement.
 
-Reported again on 2026-11-24, by a second person on a second phone, and **expect this to keep
-being reported.** Nothing has shipped that would change it — the work since the first report has
-been documentation and a count moving into the header — so another sighting is not new evidence
-and does not narrow anything. Only the two tests above do that.
+Reported on 2026-11-24 by a second person on a second phone, before the test above. Worth keeping
+for the general lesson rather than the datum: nothing had shipped that could have changed it, so
+the sighting confirmed the symptom and narrowed nothing. Reports establish that something is
+wrong. Only a changed variable establishes why.
 
 **This is MapKit, not a gap in `react-native-maps`.** Checked against Apple's documentation after
 the report came a third time: `MKStandardMapConfiguration` carries `pointOfInterestFilter`,

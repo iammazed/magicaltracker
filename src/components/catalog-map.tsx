@@ -117,20 +117,26 @@ const parsePoi = (raw: string | null): boolean => raw !== 'off';
 /**
  * Which of Apple's own labels to draw.
  *
- * **Why these icons have no words is an OPEN QUESTION, and the old answer here
- * was wrong.** This file used to say Apple declines to label places inside
- * Walt Disney World because it is private land with few named footprints. Then
- * the same phone was pointed at Apple Maps, standing in the same place, and
- * the names were there. So the label engine is perfectly willing; something
- * about THIS map is stopping it, and the three candidates are in AGENTS.md
- * along with the test that tells them apart. Do not add a category or drop one
- * on the strength of a guess about labels — which is how the eight pink
- * entertainment categories were briefly removed from this array and put back.
+ * **Whether these icons have words depends on the LAYER, and not on anything
+ * in this array.** On standard, Apple names them. Switch the same screen to
+ * satellite and the text goes while the icons stay — tested on a device,
+ * same pins, same filter, same zoom. `mapType="hybrid"` is what our satellite
+ * layer is, and `MKHybridMapConfiguration` does not name points of interest
+ * the way `MKStandardMapConfiguration` does. Neither class has a label
+ * property, so there is nothing here to turn on.
  *
- * What IS settled, from Apple's own documentation: no property anywhere in
- * `MKStandardMapConfiguration`, `MKHybridMapConfiguration` or
- * `MKPointOfInterestFilter` governs label text. They select CATEGORIES. So
- * whatever the cause turns out to be, the fix is not a prop on this filter.
+ * Two earlier answers were wrong and are recorded in AGENTS.md so they are not
+ * tried again: that Apple declines to label private land (it does not — Maps
+ * names these places), and that our own `displayPriority: required` markers
+ * were crowding the labels out (they are identically on screen on standard,
+ * where the names appear). **Do not add a category or drop one on the strength
+ * of a guess about labels** — that is how the eight pink entertainment
+ * categories were briefly removed from this array and put back.
+ *
+ * What a layer CAN license is a different filter per layer, since the array's
+ * identity is already keyed on the layer: the full set on standard, where the
+ * icons talk, and fewer on satellite, where some of them cannot. That is a
+ * product decision and has not been made.
  *
  * This replaces `showsPointsOfInterests={false}`, which suppressed every one
  * of them — and that is most of why the map was reported as bland and hard to
