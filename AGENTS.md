@@ -1824,15 +1824,20 @@ current documentation reaches by omission, and it is `map-labels.ts`, which alre
 layers — so the venues this app is actually about are named on satellite regardless of what Apple
 does.
 
-**What is left to decide is a product question, not a technical one.** On satellite, Apple's eight
-pink entertainment categories are mute icons: `amusementPark`, `aquarium`, `zoo`, `stadium`,
-`theater`, `movieTheater`, `museum`, `landmark`. On standard they carry their names and are
-useful. The array's identity is already keyed on the layer, so the two layers CAN be given
-different filters — the full 18 on standard, fewer on satellite — and that is the one change this
-investigation actually licenses. It has not been made yet; it needs an owner's decision about
-whether a silent pin over a building you can already see in the imagery is orientation or clutter.
-Note what this is not: it is not the earlier global trim, which was made on a false premise and
-reverted. A layer-scoped trim rests on a measurement.
+**The product question this raised is DECIDED: satellite keeps all 18.** On satellite, Apple's
+eight pink entertainment categories are mute icons — `amusementPark`, `aquarium`, `zoo`,
+`stadium`, `theater`, `movieTheater`, `museum`, `landmark` — and on standard the same eight carry
+their names. The array's identity is keyed on the layer, so the two layers COULD be given
+different filters, and the owner's call on 2026-11-28 was not to: a pin that marks where something
+is still earns its place over imagery that shows the building but never names it, and losing the
+icons would cost orientation to buy tidiness.
+
+So `POI_FILTER` stays one array of 18 for both layers. **This is now the third time these eight
+categories have been looked at and the second time they have been left alone**, and the reasons
+are not the same reasons: the first trim was made on a false premise and reverted, and this one was
+declined on the merits with the cause understood. Anyone proposing to drop them again needs an
+argument about CLUTTER, which is the only argument left — the missing text is settled, and it is
+not a reason to remove an icon.
 
 Reported on 2026-11-24 by a second person on a second phone, before the test above. Worth keeping
 for the general lesson rather than the datum: nothing had shipped that could have changed it, so

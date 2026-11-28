@@ -133,10 +133,12 @@ const parsePoi = (raw: string | null): boolean => raw !== 'off';
  * of a guess about labels** — that is how the eight pink entertainment
  * categories were briefly removed from this array and put back.
  *
- * What a layer CAN license is a different filter per layer, since the array's
- * identity is already keyed on the layer: the full set on standard, where the
- * icons talk, and fewer on satellite, where some of them cannot. That is a
- * product decision and has not been made.
+ * A layer could license a different filter per layer, since the array's
+ * identity is already keyed on the layer — the full set on standard, fewer on
+ * satellite. **Asked and declined, 2026-11-28: satellite keeps all 18.** A pin
+ * that marks where something is still earns its place over imagery that shows
+ * a building and never names it. One array, both layers. The only argument
+ * left for trimming it is clutter; missing text is not one.
  *
  * This replaces `showsPointsOfInterests={false}`, which suppressed every one
  * of them — and that is most of why the map was reported as bland and hard to
