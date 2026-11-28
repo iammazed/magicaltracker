@@ -345,10 +345,14 @@ White text stays white on it, which is `SkyGradient`'s own rule and is also the 
 on the old teal, with nothing to spare, against 7.78:1 and 17.13:1 at the two ends of the gradient.
 
 **This change moved the fingerprint, from `b5bdd34b697f…` to `6e9bd462380c…`,** because it touches
-`app.json` and adds an `expoConfigExternalFile`. Build 8 and everything before it are frozen on
-the JS they have; see the orphaning section below, which is not a theoretical warning in this
-repo. Nothing reaches a tester until build 9 is on their phone, and `challenge_marks` must be live
-in Postgres before that build ships.
+`app.json` and adds an `expoConfigExternalFile`. **Build 9 carries it** — see the ledger under
+Builds — so the gradient reaches a tester when they install that binary and not before. Build 8
+and everything earlier are frozen on the JS they have; see the orphaning section below, which is
+not a theoretical warning in this repo.
+
+The migration gate that normally applies to a build did not bite here: `challenge_marks` and
+`0010` were both already live in Postgres, confirmed with `npm run db:check` and a read of
+`information_schema` before building rather than assumed from the journal file.
 
 The flat colours are literals, which is sanctioned here for the same reason as the share card and
 the map pins: this surface is fixed in both schemes, because the PNG it continues cannot know the
@@ -2868,6 +2872,21 @@ update group, and reach nobody — exactly the trap documented under Over-the-ai
 was no OTA path to the new fingerprint; the testers had to install the binary.
 
 **That window closed on 2026-11-05: build 6 (`5e3f7436…`) is in TestFlight and OTA works again.**
+
+### Build 9, 2026-11-28 — the gradient launch image
+
+    Build number   9
+    Build id       d7b732f3-b795-4936-9279-00568f62a968
+    Fingerprint    6e9bd462380c55bcbc666b38fc46b0ffb5302a56   (137 sources)
+    Commit         74e63135d31e98d950b4417f348241956c495097
+    Version        1.0.0, channel production, distribution store
+
+Cut for one reason: the twilight gradient could not be in the native launch image without
+touching `app.json` and adding an asset, and no over-the-air update can carry either. The
+fingerprint `eas build:list` reports for this build is byte-identical to what
+`npx expo-updates fingerprint:generate --platform ios` returns on this machine, which is the
+check this section exists to insist on — **the local hash was a claim until the build agreed with
+it.** Build 8 (`b5bdd34b697f…`) is orphaned from here on and cannot be reached over the air again.
 Anything that does not move the fingerprint now reaches build-6 phones through
 `npm run update:prod` with no build at all. Before reaching for a build, check whether the change
 actually touches a fingerprint source — nothing under `src/` does, so the honest answer for most
