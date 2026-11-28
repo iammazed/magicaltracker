@@ -220,6 +220,111 @@ same text in the list twice with nothing to tell them apart.
 Recorded so a later pass that re-runs the same comparison does not
 helpfully move them to the wrong place.
 
+## Second pass: Animal Kingdom and Hollywood Studios, 2026-11-28
+
+Asked after a report that "several restaurants" in both parks had incorrect
+coordinates. **The sweep did not find a coordinate problem in either park.**
+
+Overpass was queried for named dining points across both parks, 178 of them.
+43 of the catalog's 58 rows matched a name, and **41 of those 43 agree within
+60 m, with a median disagreement of 25 m** — the same quality as the Magic
+Kingdom baseline after it was fixed. Both rows beyond 60 m are bad name
+pairings rather than bad pins, and they are listed under false positives below.
+
+`node scripts/check-catalog-sync.mjs` reports the server matching the CSV on all
+394 venue rows, so this is also not the stale-`db:import` failure the procedure
+at the end of this file warns about. Whatever was seen on the map, the data
+behind it is right to within about 25 m.
+
+Three rows are still worth a human's time, and only the first is a coordinate.
+
+### Backlot Express — the one real coordinate question
+
+- `backlot-express`, Hollywood Studios, `echo-lake`, open, restaurant
+- **No external evidence exists.** OSM has no feature named anything like
+  "Backlot Express" anywhere in the bbox, so the detector cannot speak.
+- Catalog-internal, which is weaker: the pin is **170 m** from the median of
+  the other five `echo-lake` rows and **81 m** from the two `grand-avenue`
+  rows. It is the only row in either park whose land disagreement survives
+  external checking, because there was no external check to survive.
+- The nearest OSM dining to our pin is Oasis Canteen at 78 m, then BaseLine Tap
+  House at 83 m — i.e. our pin sits out towards Grand Avenue, not among the
+  Echo Lake group.
+- Read it off imagery. It is a sit-down counter-service building, so it has a
+  roof to aim at rather than a cart.
+
+### Hollywood Scoops — the coordinate is right, the land is the question
+
+- `hollywood-scoops`, Hollywood Studios, `hollywood-blvd`, open, kiosk
+- **Do not move the pin.** It is 21 m from OSM's own "Hollywood Scoops", and
+  6 m from our `fairfax-fare` row, whose pin is in turn 26 m from OSM's
+  "Fairfax Faire" (OSM spells it with the extra e, which is why the matcher
+  missed it). Three numbers agreeing: the pin is where the shop is.
+- What disagrees is `sub_area`. It claims `hollywood-blvd` but sits **168 m**
+  from the median of the other `hollywood-blvd` rows and **40 m** from the
+  `sunset-blvd` group, next to Fairfax Fare, Anaheim Produce and Catalina
+  Eddie's — all of which are `sunset-blvd` rows.
+- So this is a metadata fix, not an imagery job, and it has a published source:
+  disneyworld.com lists the land for every dining location. Read it there.
+- It matters because the app groups and filters by land, so a row in the wrong
+  land is missing from the list a guest standing in front of it would use.
+
+### Market and Neighborhood Bakery — no external coverage at all
+
+- `market` and `neighborhood-bakery`, Hollywood Studios, `pixar-plaza`, both
+  open kiosks, and 20 m apart from each other.
+- OSM has **no dining point within 100 m of either** — the nearest is ABC
+  Commissary at 113 m and 101 m. That is weak evidence in both directions: OSM
+  under-covers small carts, and Pixar Plaza is a walkway rather than a land
+  full of buildings, so an absence proves little.
+- Worth one glance at imagery while you are in there, and no more than that.
+- Separately, **`Market` is a uselessly generic name** — the same class of
+  problem as `ale-and-compass-lounge-restaurant` above, where two rows could
+  not be told apart in a list. Whatever disneyworld.com calls it is better than
+  "Market".
+
+### False positives — do not "fix" these
+
+| row | what flagged it | why it is fine |
+|---|---|---|
+| `ice-cold-hydraulics` | OSM "Ice Cold", 307 m | A different stand. Our pin is 20 m from BaseLine Tap House in the same land, and OSM's "Ice Cold" has no catalog row within 67 m of it. |
+| `market` | OSM "Harambe Market", 2980 m | A 0.50 name match across two parks. Nonsense pairing, kept here so nobody re-derives it. |
+| `thirsty-river-bar`, `trek-snacks` | byte-identical coordinates | Correct. OSM carries one point named "Thirsty River Bar & Trek Snacks" and both our rows are 25 m from it. One counter, two rows. |
+| `isle-of-java`, `flame-tree-barbecue`, `the-smiling-crocodile`, `eight-spoon-cafe` | each sits nearer Asia's cluster than Discovery Island's | All four are 25–35 m from their own OSM points. Discovery Island wraps east towards Asia; the land test was measuring the island's shape, not an error. |
+| `terra-treats`, `creature-comforts`, `sci-fi-dine-in-theater`, `sunshine-day-bar` | nearer another land's cluster by 3–31 m | Inside the noise floor between adjacent lands. |
+
+### What the catalog-internal land test got wrong, and it is worth knowing
+
+The strongest-looking internal detector was: `sub_area` is typed from
+disneyworld.com and the coordinate is read off imagery, so they are independent
+— therefore a pin sitting nearer another land than the one it claims is a
+contradiction the catalog can prove alone. It produced **ten flags across the
+two parks and OSM cleared eight of them.** Lands are not circles; Discovery
+Island reaches east towards Asia and a leave-one-out median of a curved land
+sits off the walkway entirely.
+
+It was not useless — it is what found Hollywood Scoops, which the external
+detector could not see because that row's COORDINATE is correct and only its
+label is wrong. The lesson is the one already at the top of this file in another
+form: **a venue-to-venue check cannot adjudicate, only nominate.** Use it to
+build the list and something outside the catalog to settle it.
+
+### Leads, unverified: OSM dining with no catalog row nearby
+
+Not part of this pass and not acted on. Recorded because the query produced them
+and they are cheap to check against disneyworld.com. Several are probably closed
+or not guest-facing, and **nothing here should be entered as a row without
+reading Disney's own page first.**
+
+Animal Kingdom: `Dino Diner` (171 m to the nearest catalog row), `Dino-Bite
+Snacks` (116 m), `Trilo-Bites` (74 m), `The Feeding Ground` (43 m). Note that
+the catalog has **no DinoLand `sub_area` at all** — the Animal Kingdom lands it
+carries are Africa, Asia, Discovery Island, Pandora and the main entrance. That
+is either correct because the area closed, or a gap; disneyworld.com settles it.
+
+Hollywood Studios: `Dinosaur Gertie's Ice Cream of Extinction` (45 m),
+`Joffrey's Coffee` (62 m), two points named `Concessions` (201 m and 256 m).
+
 ## After editing data/venues.csv
 
 ```
