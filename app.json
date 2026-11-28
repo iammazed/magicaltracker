@@ -43,7 +43,13 @@
         {
           "backgroundColor": "#00807E",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 160
+          "imageWidth": 160,
+          "ios": {
+            "image": "./assets/images/splash-ios.png",
+            "enableFullScreenImage_legacy": true,
+            "resizeMode": "cover",
+            "backgroundColor": "#2B4063"
+          }
         }
       ],
       "expo-sqlite",
