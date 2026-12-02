@@ -2220,6 +2220,21 @@ moved the hash from `d41cd429…` to `510c7a7b…` and would have orphaned build
 `node scripts/update-legacy.mjs` rather than through npm. Check the hash after touching
 `package.json` for any reason at all, including ones that look like pure convenience.
 
+**`npx expo lint` is one of those touches, and this project has no eslint.** It is not a
+read-only command: it installs `eslint` and `eslint-config-expo`, writes `eslint.config.js`, and
+adds `"lint": "expo lint"` to the `scripts` block — so the runtime version moved from
+`6e9bd462…` to `76fdc943…` on 2026-12-01 and an over-the-air update published from that tree
+would have reached nobody on build 9. It was reverted (`git checkout -- package.json
+package-lock.json`, delete `eslint.config.js`) and the hash came back byte-identical, which is
+also the proof that `scripts` was the whole cause. The stray `node_modules` entries are harmless,
+being no part of the fingerprint, and the next `npm ci` prunes them.
+
+The lesson generalises past this one command: **a tool that offers to set itself up will take the
+offer**, and in a project whose runtime version is a fingerprint, setup is a native change. Lint
+with `npx tsc --noEmit --noUnusedLocals -p .`, which is what the repo actually uses, and treat
+any command that can write to `package.json` as a build-forcing act until the hash says
+otherwise.
+
 **`scripts/update-legacy.mjs` reaches the orphaned builds when TestFlight cannot.** It removes
 `ascAppId`, which puts the runtime version back to `ed8385a7…`, publishes, and restores the file
 in a `finally`. This is only sound because nothing native has changed since that build — it
@@ -2247,6 +2262,61 @@ local point at the same Supabase project, so `npm run db:migrate` covers both �
 matters: the push sends every column the local row has, so a build that knows about a column
 Postgres does not will fail to sync, silently, on a tester's phone. Migration first, build
 second.
+
+## Settings is a grouped list, and it was the same complaint
+
+Reported on 2026-12-01 — "a lot there ... overwhelming and hard to find exactly what you are
+looking for", and "due to the styling, which is heavy text, it all sort of runs together" — by
+the same person who said that about the passport below. Both readings were accurate and
+measurable rather than a matter of taste.
+
+Thirteen interactive rows, each its own bordered card at an 8pt gap, so thirteen hairline borders
+competed with the six sections they sat inside and the sections stopped reading as sections. Every
+row was `smallBold` over `small`: two tiers of **14pt** differing only in weight and colour, which
+is why it ran together — there was no size step anywhere on the screen. No icons, so nothing could
+be scanned and every row had to be read. And the section headings were `textFaint`, the quietest
+colour in the app on the one element whose whole job is to be found first.
+
+| | before | after |
+|---|---|---|
+| borders | 13 | 7 |
+| label / sub type | 14pt bold / 14pt | **16pt / 14pt** |
+| heading colour | `textFaint` | `accentText`, via the shared `Section` |
+| scan targets | none | one SF Symbol per row |
+| trailing words | 13 | 6 |
+
+**Settings had its own local copy of `Section`** with a `textFaint` title, while
+`src/components/section.tsx` — whose docblock claims it is what puts the brand on "Stats, a trip,
+Settings, a venue and a resort" — was used by Stats and `StepsSection` only. The claim was false
+for the better part of a month. The local copy is gone; if a screen wants a titled group it uses
+the shared one.
+
+**A chevron is what "this opens something" should cost in text: nothing.** The word `Open`
+appeared three times down the About section and `Manage`, `Refresh`, `Run`, `Check` and `Share`
+once each — thirteen right-hand verbs competing with the labels they sit beside. A trailing word
+now has to say something a chevron cannot: a format (`CSV`), a state (`Checking…`), a toggle
+(`Turn off`), or an action on a row whose label is already a noun (`Manage` on the premium row).
+The sign-in row lost its `Manage` because the label there is the email address.
+
+**Two rows were called almost the same thing in different sections.** "Check for updates" under
+Catalog refreshed the restaurant list; "Check for an update" under This build fetched new app
+code. Nothing on either row said which was which, and they are three sections apart. They are now
+**Refresh places** and **Check for app update**, and the section is `Places` rather than
+`Catalog`, which is jargon for the thing the app elsewhere calls places.
+
+**Nothing was removed and nothing was folded away.** The non-affiliation disclaimer, the crash
+reporting statement in every build, and the whole of This build are the three things on this
+screen that exist because of what it cost not to have them — a diagnostic nobody can find is a
+diagnostic that does not exist. The fix for an overwhelming screen here was hierarchy, not
+deletion, which is the opposite call from the passport's and for a reason: the passport was
+rendering the same twelve areas twice, and Settings has no duplicate. **Count the duplicates
+before reaching for a split.**
+
+`GLYPH_SLOT` is fixed at 26 rather than intrinsic because a 19pt symbol's drawn width varies with
+the glyph, and a column that shifts two points per row reads as crooked. The row dividers are
+inset by it, so the glyphs read as a column instead of being chopped up by six full-width rules.
+
+It is JS-only: no `src/` file is a fingerprint source, so this reaches build 9 over the air.
 
 ## The passport and the stats tab
 

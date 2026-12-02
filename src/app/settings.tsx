@@ -1,8 +1,9 @@
 import * as Sentry from '@sentry/react-native';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import * as Updates from 'expo-updates';
-import { useEffect, useMemo, useState } from 'react';
+import { Children, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Linking,
@@ -15,6 +16,7 @@ import {
 } from 'react-native';
 
 import { PremiumBadge } from '@/components/premium-gate';
+import { Section } from '@/components/section';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Wordmark } from '@/components/wordmark';
@@ -31,11 +33,47 @@ import { describeBuild } from '@/lib/build-info';
 import { exportFilename, shareCsv, staysCsv, visitsCsv } from '@/lib/export-csv';
 import { SENTRY_ENABLED } from '@/lib/sentry';
 
+/** SF Symbol on iOS, Material name elsewhere — the venue screen's helper. */
+const g = (ios: string, md: string): SymbolViewProps['name'] =>
+  ({ ios, android: md, web: md }) as SymbolViewProps['name'];
+
+/**
+ * The glyph column's width, which is also what the row dividers are inset by.
+ *
+ * Fixed rather than intrinsic so every label in a group starts at the same x
+ * — a 19pt symbol's drawn width varies with the glyph, and a column that
+ * shifts by two points per row is a column that reads as crooked.
+ */
+const GLYPH_SLOT = 26;
+
 /**
  * Settings, export, and the About block.
  *
  * The non-affiliation disclaimer lives here and is not optional — it also has
  * to appear in the App Store description and in the website footer.
+ *
+ * ## Why this screen is a grouped list and not a stack of cards
+ *
+ * It was thirteen separately bordered cards at an 8pt gap, every one of them
+ * the same size, in two tiers of 14pt text that differed only by weight. There
+ * was nothing for an eye to land on: no icon, no size step between a label and
+ * its explanation, and a section heading in `textFaint` — the quietest colour
+ * in the app on the one element whose whole job is to be found first. Thirteen
+ * hairline borders also compete with the grouping they sit inside, so the
+ * sections stopped reading as sections.
+ *
+ * So: one card per section with hairline dividers inside it (thirteen borders
+ * down to seven), a leading glyph per row as a non-text scan target, a real
+ * 16/14 size step between label and explanation, and the shared `Section`
+ * heading in teal. Trailing chevrons replaced the word "Open" three times over
+ * — a right-hand verb on every row is thirteen more words competing with the
+ * labels, and it earns its place only where it names a format ("CSV") or a
+ * state ("Checking…").
+ *
+ * Two rows were also called almost the same thing in different sections:
+ * "Check for updates" under Catalog refreshed the restaurant list, while
+ * "Check for an update" under This build fetched new app code. They are now
+ * "Refresh places" and "Check for app update".
  */
 export default function SettingsScreen() {
   const theme = useTheme();
@@ -181,148 +219,143 @@ export default function SettingsScreen() {
       ],
     );
 
+  const paywall = (feature?: string) =>
+    router.push(feature ? { pathname: '/paywall', params: { feature } } : '/paywall');
+
   return (
     <ThemedView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scroll}>
         {/* ── Account ──────────────────────────────────────────────── */}
         <Section title="Account">
-          {/* Above the sign-in row, not below it, because it is the only
-              thing in this section that works without an account — and it
-              is the only place the name can be changed once onboarding is
-              behind you. Committed on blur rather than with a Save button:
-              there is nothing to validate and nothing to undo. */}
-          <View
-            style={[
-              styles.row,
-              styles.nameRow,
-              { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-            ]}
-          >
-            <View style={styles.nameRowMain}>
-              <ThemedText type="smallBold">What we call you</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                Used in the greeting on Home. Stays on this phone.
-              </ThemedText>
+          <Group>
+            {/* Above the sign-in row, not below it, because it is the only
+                thing in this section that works without an account — and it
+                is the only place the name can be changed once onboarding is
+                behind you. Committed on blur rather than with a Save button:
+                there is nothing to validate and nothing to undo. */}
+            <View style={styles.nameRow}>
+              <Glyph name={g('person.crop.circle', 'account_circle')} />
+              <View style={styles.nameRowMain}>
+                <ThemedText>What we call you</ThemedText>
+                <TextInput
+                  value={nameDraft}
+                  onChangeText={setNameDraft}
+                  onBlur={commitName}
+                  onSubmitEditing={commitName}
+                  placeholder="First name"
+                  placeholderTextColor={theme.textFaint}
+                  autoCapitalize="words"
+                  autoCorrect={false}
+                  returnKeyType="done"
+                  maxLength={24}
+                  textContentType="givenName"
+                  accessibilityLabel="What we call you"
+                  style={[
+                    styles.nameInput,
+                    {
+                      backgroundColor: theme.background,
+                      borderColor: theme.border,
+                      color: theme.text,
+                    },
+                  ]}
+                />
+                <ThemedText type="small" themeColor="textFaint">
+                  Shown in your greeting on Home. Stays on this phone.
+                </ThemedText>
+              </View>
             </View>
-            <TextInput
-              value={nameDraft}
-              onChangeText={setNameDraft}
-              onBlur={commitName}
-              onSubmitEditing={commitName}
-              placeholder="First name"
-              placeholderTextColor={theme.textFaint}
-              autoCapitalize="words"
-              autoCorrect={false}
-              returnKeyType="done"
-              maxLength={24}
-              textContentType="givenName"
-              accessibilityLabel="What we call you"
-              style={[styles.nameInput, { borderColor: theme.border, color: theme.text }]}
-            />
-          </View>
 
-          <Pressable
-            onPress={() => router.push('/sign-in')}
-            accessibilityRole="button"
-            style={[
-              styles.row,
-              { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-            ]}
-          >
-            <View style={styles.rowMain}>
-              <ThemedText type="smallBold">
-                {status === 'signed-in' ? (user?.email ?? 'Signed in') : 'Sign in'}
-              </ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                {status === 'signed-in'
-                  ? 'Your log is backed up and follows you to a new phone.'
-                  : 'Optional. Everything works without one — signing in is what makes it survive a reinstall.'}
-              </ThemedText>
-            </View>
-            <ThemedText type="small" style={{ color: theme.accentText }}>
-              {status === 'signed-in' ? 'Manage' : 'Sign in'}
-            </ThemedText>
-          </Pressable>
+            <Row
+              glyph={g('icloud', 'cloud')}
+              label={status === 'signed-in' ? (user?.email ?? 'Signed in') : 'Sign in'}
+              sub={
+                status === 'signed-in'
+                  ? 'Backed up, and it follows you to a new phone.'
+                  : 'Optional — but it is what makes your log survive a reinstall.'
+              }
+              onPress={() => router.push('/sign-in')}
+            />
+          </Group>
         </Section>
 
         {/* ── Premium ──────────────────────────────────────────────── */}
         <Section title="Premium">
-          <Pressable
-            onPress={() => router.push('/paywall')}
-            accessibilityRole="button"
-            style={[
-              styles.row,
-              isPremium
-                ? { backgroundColor: theme.goldSurface, borderColor: theme.gold }
-                : { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-            ]}
-          >
-            <View style={styles.rowMain}>
-              <ThemedText type="smallBold">
-                {isPremium
+          {/* Gold surface rather than the card colour, the one row on the
+              screen that gets to shout. It is a single-row group, so the
+              whole card carries it. */}
+          <Group tone={isPremium ? 'gold' : undefined}>
+            <Row
+              glyph={g('sparkles', 'auto_awesome')}
+              tone={isPremium ? 'gold' : undefined}
+              label={
+                isPremium
                   ? simulated
                     ? 'Premium simulated (developer)'
                     : 'Premium is active'
-                  : 'Upgrade to Premium'}
-              </ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                {isPremium
-                  ? simulated
-                    ? 'Nothing purchased. Development only.'
-                    : 'Notes, dishes, photos, unlimited trips, near me and export.'
-                  : 'Notes, dishes, photos, unlimited trips, near me and export.'}
-              </ThemedText>
-            </View>
-            <ThemedText type="small" style={{ color: theme.accentText }}>
-              {isPremium ? 'Manage' : 'See plans'}
-            </ThemedText>
-          </Pressable>
+                  : 'Upgrade to Premium'
+              }
+              sub={
+                isPremium && simulated
+                  ? 'Nothing purchased. Development only.'
+                  : 'Notes, dishes, photos, unlimited trips, near me and export.'
+              }
+              // "Manage" and "See plans" both say what the tap is FOR, which a
+              // chevron cannot. The sign-in row's old "Manage" was dropped
+              // instead, because the label there is already the email address.
+              action={isPremium ? 'Manage' : 'See plans'}
+              onPress={() => paywall()}
+            />
+          </Group>
         </Section>
 
         {/* ── Export ───────────────────────────────────────────────── */}
         <Section title="Your data">
-          <Row
-            label="Export visits"
-            sub={`${visits.length} logged`}
-            action={busy === 'visits' ? 'Working…' : 'CSV'}
-            premium={!isPremium}
-            onPress={
-              isPremium
-                ? exportVisits
-                : () => router.push({ pathname: '/paywall', params: { feature: 'export' } })
-            }
-          />
-          <Row
-            label="Export resort stays"
-            sub={`${stays.length} logged`}
-            action={busy === 'stays' ? 'Working…' : 'CSV'}
-            premium={!isPremium}
-            onPress={
-              isPremium
-                ? exportStays
-                : () => router.push({ pathname: '/paywall', params: { feature: 'export' } })
-            }
-          />
-          <ThemedText type="small" themeColor="textFaint">
+          <Group>
+            <Row
+              glyph={g('square.and.arrow.up', 'ios_share')}
+              label="Export visits"
+              sub={`${visits.length} logged`}
+              action={busy === 'visits' ? 'Working…' : 'CSV'}
+              premium={!isPremium}
+              onPress={isPremium ? exportVisits : () => paywall('export')}
+            />
+            <Row
+              glyph={g('bed.double', 'hotel')}
+              label="Export resort stays"
+              sub={`${stays.length} logged`}
+              action={busy === 'stays' ? 'Working…' : 'CSV'}
+              premium={!isPremium}
+              onPress={isPremium ? exportStays : () => paywall('export')}
+            />
+          </Group>
+          <Note>
             {status === 'signed-in'
               ? 'Your log is backed up to your account. Exporting is for taking a copy somewhere else.'
               : 'Everything you log is stored on this device only, so a reinstall loses it. Sign in to back it up, or export to keep a copy.'}
-          </ThemedText>
+          </Note>
         </Section>
 
         {/* ── Catalog ──────────────────────────────────────────────── */}
-        <Section title="Catalog">
-          <Row
-            label="Check for updates"
-            sub={`${venues.length} places · ${resorts.length} resorts`}
-            action={refreshing ? 'Checking…' : 'Refresh'}
-            onPress={() => void refresh()}
-          />
-          <Row label="Quick start" sub="Tap through the best-known places again" action="Run" onPress={rerunOnboarding} />
-          <ThemedText type="small" themeColor="textFaint">
+        <Section title="Places">
+          <Group>
+            <Row
+              glyph={g('arrow.clockwise', 'refresh')}
+              label="Refresh places"
+              sub={`${venues.length} places · ${resorts.length} resorts`}
+              action={refreshing ? 'Checking…' : undefined}
+              onPress={() => void refresh()}
+            />
+            <Row
+              glyph={g('wand.and.stars', 'auto_fix_high')}
+              label="Quick start"
+              sub="Tap through the best-known places again"
+              onPress={rerunOnboarding}
+            />
+          </Group>
+          <Note>
             Catalog {version}
             {source === 'remote' ? ', updated from the server' : ', as shipped'}.
-          </ThemedText>
+          </Note>
         </Section>
 
         {/* ── About ────────────────────────────────────────────────── */}
@@ -342,32 +375,34 @@ export default function SettingsScreen() {
               related names are trademarks of their respective owners.
             </ThemedText>
           </View>
-          <Row
-            label="Privacy policy"
-            action="Open"
-            onPress={() => void Linking.openURL('https://magicaltracker.com/privacy')}
-          />
-          <Row
-            label="Terms of use"
-            action="Open"
-            onPress={() => void Linking.openURL('https://magicaltracker.com/terms')}
-          />
-          <Row
-            label="Support"
-            action="Open"
-            onPress={() => void Linking.openURL('https://magicaltracker.com/support')}
-          />
+          <Group>
+            <Row
+              glyph={g('hand.raised', 'privacy_tip')}
+              label="Privacy policy"
+              onPress={() => void Linking.openURL('https://magicaltracker.com/privacy')}
+            />
+            <Row
+              glyph={g('doc.text', 'description')}
+              label="Terms of use"
+              onPress={() => void Linking.openURL('https://magicaltracker.com/terms')}
+            />
+            <Row
+              glyph={g('questionmark.circle', 'help_outline')}
+              label="Support"
+              onPress={() => void Linking.openURL('https://magicaltracker.com/support')}
+            />
+          </Group>
           {/* Stated in every build, not just dev, because the failure this
               catches is a RELEASE one: if EXPO_PUBLIC_SENTRY_DSN is missing
               from an EAS environment, crash reporting is off and absolutely
               nothing else says so — an empty Sentry dashboard reads exactly
               like a stable app. Same lesson as the heartbeat workflow that
               exited 0 and showed green ticks while pinging nothing. */}
-          <ThemedText type="small" themeColor="textFaint">
+          <Note>
             {SENTRY_ENABLED
               ? 'Crash reports are sent anonymously to help fix problems.'
               : 'Crash reporting is not configured in this build.'}
-          </ThemedText>
+          </Note>
         </Section>
 
         {/* ── This build ───────────────────────────────────────────────── */}
@@ -375,66 +410,79 @@ export default function SettingsScreen() {
             missing" reports in a week, all of them a tester on an older
             binary that the fingerprint runtime policy had cut off from every
             update, with nothing on screen able to tell that apart from a bug.
-            See `build-info.ts`. */}
+            See `build-info.ts`. Kept visible rather than folded away for the
+            same reason — a diagnostic nobody can find is a diagnostic that
+            does not exist. */}
         <Section title="This build">
-          <Row
-            label="Check for an update"
-            sub={updateNote ?? 'Fetch the newest changes now instead of waiting'}
-            action={checking ? 'Checking…' : 'Check'}
-            onPress={() => void checkForUpdate()}
-          />
-          <Row
-            label="Send these details"
-            sub="For when something looks wrong and I ask which build you are on"
-            action="Share"
-            onPress={() => void Share.share({ message: buildLines.join('\n') }).catch(() => {})}
-          />
+          <Group>
+            <Row
+              glyph={g('arrow.down.circle', 'system_update')}
+              label="Check for app update"
+              sub={updateNote ?? 'Fetch the newest changes now instead of waiting'}
+              action={checking ? 'Checking…' : undefined}
+              onPress={() => void checkForUpdate()}
+            />
+            <Row
+              glyph={g('paperplane', 'send')}
+              label="Send these details"
+              sub="For when something looks wrong and I ask which build you are on"
+              onPress={() => void Share.share({ message: buildLines.join('\n') }).catch(() => {})}
+            />
+          </Group>
           {/* Selectable as well as shareable — the fastest answer to "which
               build are you on" is a long-press and a paste. */}
-          <ThemedText type="small" themeColor="textFaint" selectable>
+          <ThemedText type="small" themeColor="textFaint" style={styles.note} selectable>
             {buildLines.join('\n')}
           </ThemedText>
         </Section>
 
         {__DEV__ ? (
           <Section title="Developer">
-            <Row label="Design tokens" action="Open" onPress={() => router.push('/theme')} />
-            <Row
-              label={devEnabled ? 'Sync: ON (dev override)' : 'Sync: off'}
-              sub={
-                syncActive
-                  ? `${pending} row${pending === 1 ? '' : 's'} pending`
-                  : 'Turn on to exercise push/pull before the master switch'
-              }
-              action={devEnabled ? 'Turn off' : 'Turn on'}
-              onPress={() => void setDevEnabled(!devEnabled)}
-            />
-            {/* Proves the whole chain in one tap: SDK initialised, DSN
-                reachable, event accepted. `captureException` rather than a
-                real throw, so verifying crash reporting does not require
-                crashing the app you are standing in. */}
-            <Row
-              label="Send a test event to Sentry"
-              sub={
-                SENTRY_ENABLED
-                  ? 'Appears in the Sentry dashboard within a minute'
-                  : 'No DSN in this build — nothing would be sent'
-              }
-              action={SENTRY_ENABLED ? 'Send' : 'Off'}
-              onPress={() => {
-                if (!SENTRY_ENABLED) {
-                  Alert.alert(
-                    'Crash reporting is off',
-                    'EXPO_PUBLIC_SENTRY_DSN is not set in this build.',
-                  );
-                  return;
+            <Group>
+              <Row
+                glyph={g('paintpalette', 'palette')}
+                label="Design tokens"
+                onPress={() => router.push('/theme')}
+              />
+              <Row
+                glyph={g('arrow.triangle.2.circlepath', 'sync')}
+                label={devEnabled ? 'Sync: ON (dev override)' : 'Sync: off'}
+                sub={
+                  syncActive
+                    ? `${pending} row${pending === 1 ? '' : 's'} pending`
+                    : 'Turn on to exercise push/pull before the master switch'
                 }
-                const id = Sentry.captureException(
-                  new Error('MagicalTracker test event from Settings'),
-                );
-                Alert.alert('Sent to Sentry', `Event ${id.slice(0, 8)}…`);
-              }}
-            />
+                action={devEnabled ? 'Turn off' : 'Turn on'}
+                onPress={() => void setDevEnabled(!devEnabled)}
+              />
+              {/* Proves the whole chain in one tap: SDK initialised, DSN
+                  reachable, event accepted. `captureException` rather than a
+                  real throw, so verifying crash reporting does not require
+                  crashing the app you are standing in. */}
+              <Row
+                glyph={g('ladybug', 'bug_report')}
+                label="Send a test event to Sentry"
+                sub={
+                  SENTRY_ENABLED
+                    ? 'Appears in the Sentry dashboard within a minute'
+                    : 'No DSN in this build — nothing would be sent'
+                }
+                action={SENTRY_ENABLED ? 'Send' : 'Off'}
+                onPress={() => {
+                  if (!SENTRY_ENABLED) {
+                    Alert.alert(
+                      'Crash reporting is off',
+                      'EXPO_PUBLIC_SENTRY_DSN is not set in this build.',
+                    );
+                    return;
+                  }
+                  const id = Sentry.captureException(
+                    new Error('MagicalTracker test event from Settings'),
+                  );
+                  Alert.alert('Sent to Sentry', `Event ${id.slice(0, 8)}…`);
+                }}
+              />
+            </Group>
           </Section>
         ) : null}
       </ScrollView>
@@ -442,17 +490,85 @@ export default function SettingsScreen() {
   );
 }
 
+/**
+ * One card holding a section's rows, with hairline dividers between them.
+ *
+ * The dividers are inset to where the labels start, so the glyph column reads
+ * as a column instead of being chopped up by six full-width lines.
+ */
+function Group({
+  tone,
+  children,
+}: {
+  tone?: 'gold';
+  children: React.ReactNode;
+}) {
+  const theme = useTheme();
+  const rows = Children.toArray(children).filter(Boolean);
+  return (
+    <View
+      style={[
+        styles.group,
+        tone === 'gold'
+          ? { backgroundColor: theme.goldSurface, borderColor: theme.gold }
+          : { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+      ]}
+    >
+      {/* `Children.map` rather than `rows.map`, because it assigns the keys
+          itself — the rows are static JSX with no id to key on. */}
+      {Children.map(rows, (row, i) => (
+        <View>
+          {i > 0 ? (
+            <View
+              style={[
+                styles.divider,
+                { backgroundColor: tone === 'gold' ? theme.gold : theme.border },
+              ]}
+            />
+          ) : null}
+          {row}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** The leading glyph, in a fixed-width slot so every label starts at the same x. */
+function Glyph({ name, tone }: { name: SymbolViewProps['name']; tone?: 'gold' }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.glyph}>
+      <SymbolView
+        name={name}
+        size={19}
+        weight="medium"
+        tintColor={tone === 'gold' ? theme.goldText : theme.accentText}
+      />
+    </View>
+  );
+}
+
 function Row({
+  glyph,
   label,
   sub,
   action,
   premium,
+  tone,
   onPress,
 }: {
+  glyph: SymbolViewProps['name'];
   label: string;
   sub?: string;
-  action: string;
+  /**
+   * A trailing word, for the rows where one says something a chevron cannot:
+   * a format (`CSV`), a state (`Checking…`) or a toggle (`Turn off`). Leave it
+   * off and the row gets a chevron, which is what "this opens something"
+   * should cost in text: nothing.
+   */
+  action?: string;
   premium?: boolean;
+  tone?: 'gold';
   onPress: () => void;
 }) {
   const theme = useTheme();
@@ -462,15 +578,13 @@ function Row({
       accessibilityRole="button"
       style={({ pressed }) => [
         styles.row,
-        {
-          backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement,
-          borderColor: theme.border,
-        },
+        pressed && tone !== 'gold' ? { backgroundColor: theme.backgroundSelected } : null,
       ]}
     >
+      <Glyph name={glyph} tone={tone} />
       <View style={styles.rowMain}>
         <View style={styles.rowTitle}>
-          <ThemedText type="smallBold">{label}</ThemedText>
+          <ThemedText>{label}</ThemedText>
           {premium ? <PremiumBadge /> : null}
         </View>
         {sub ? (
@@ -479,45 +593,73 @@ function Row({
           </ThemedText>
         ) : null}
       </View>
-      <ThemedText type="small" style={{ color: theme.accentText }}>
-        {action}
-      </ThemedText>
+      {action ? (
+        <ThemedText type="small" style={{ color: theme.accentText }}>
+          {action}
+        </ThemedText>
+      ) : (
+        <SymbolView
+          name={g('chevron.right', 'chevron_right')}
+          size={13}
+          weight="semibold"
+          tintColor={theme.textFaint}
+        />
+      )}
     </Pressable>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+/** A footnote under a group. Inset to the group's text column, so it reads as
+ *  commentary on the card above rather than as one more row. */
+function Note({ children }: { children: React.ReactNode }) {
   return (
-    <View style={styles.section}>
-      <ThemedText type="small" themeColor="textFaint" style={styles.sectionTitle}>
-        {title.toUpperCase()}
-      </ThemedText>
-      <View style={styles.sectionBody}>{children}</View>
-    </View>
+    <ThemedText type="small" themeColor="textFaint" style={styles.note}>
+      {children}
+    </ThemedText>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { padding: Spacing.three, gap: Spacing.four, paddingBottom: Spacing.six },
-  section: { gap: Spacing.two },
-  sectionTitle: { letterSpacing: 1, fontSize: 11, fontWeight: '700' },
-  sectionBody: { gap: Spacing.two },
+
+  group: {
+    borderRadius: Radius.large,
+    borderWidth: StyleSheet.hairlineWidth,
+    // So a pressed first or last row cannot paint over the rounded corner.
+    overflow: 'hidden',
+  },
+  // Starts where the labels start: the row's padding, the glyph slot and the
+  // gap after it.
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: Spacing.three + GLYPH_SLOT + Spacing.three,
+  },
+
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
-    padding: Spacing.three,
-    borderRadius: Radius.medium,
-    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.three,
   },
-  rowMain: { flex: 1, gap: 2 },
+  rowMain: { flex: 1, gap: Spacing.half },
+  rowTitle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  glyph: { width: GLYPH_SLOT, alignItems: 'center' },
+
   // Stacked rather than side by side: the explanation runs to two lines, and
-  // a 50pt input next to it left the text squeezed into a third.
-  nameRow: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.two },
+  // a 50pt input next to it left the text squeezed into a third. The label
+  // sits above the field and the explanation below it, so the field is
+  // between the thing it is called and the thing that qualifies it.
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.three,
+    padding: Spacing.three,
+  },
   // Not `rowMain`: that carries `flex: 1`, which means nothing in a column
   // of auto height and would start stretching the moment one got a height.
-  nameRowMain: { gap: 2 },
+  nameRowMain: { flex: 1, gap: Spacing.two },
   nameInput: {
     paddingHorizontal: Spacing.three,
     height: 44,
@@ -525,7 +667,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     fontSize: 16,
   },
-  rowTitle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+
   about: {
     padding: Spacing.three,
     borderRadius: Radius.large,
@@ -533,4 +675,5 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   disclaimer: { lineHeight: 18 },
+  note: { paddingHorizontal: Spacing.three },
 });
