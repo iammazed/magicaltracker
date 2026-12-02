@@ -1,6 +1,6 @@
 {
-  "version": "c46fb0662f16",
-  "generated_at": "2026-12-02T03:54:57.276Z",
+  "version": "eab112586820",
+  "generated_at": "2026-12-02T04:24:59.022Z",
   "destinations": [
     {
       "id": "wdw",
@@ -771,7 +771,7 @@
     },
     {
       "id": "50s-prime-time-cafe",
-      "name": "50s Prime Time Cafe",
+      "name": "50's Prime Time Café",
       "destination_id": "wdw",
       "area_id": "hollywood-studios",
       "sub_area": "echo-lake",
@@ -850,9 +850,9 @@
       "id": "abracadabar",
       "name": "AbracadaBar",
       "destination_id": "wdw",
-      "area_id": "epcot-resort-area",
+      "area_id": "boardwalk",
       "sub_area": null,
-      "resort_id": "boardwalk-inn",
+      "resort_id": null,
       "venue_kind": "lounge",
       "service_type": [
         "lounge"
@@ -929,7 +929,7 @@
     },
     {
       "id": "ale-and-compass-lounge",
-      "name": "Ale and Compass Lounge",
+      "name": "Ale & Compass Lounge",
       "destination_id": "wdw",
       "area_id": "epcot-resort-area",
       "sub_area": null,
@@ -967,7 +967,7 @@
     },
     {
       "id": "ale-and-compass-lounge-restaurant",
-      "name": "Ale and Compass Restaurant",
+      "name": "Ale & Compass Restaurant",
       "destination_id": "wdw",
       "area_id": "epcot-resort-area",
       "sub_area": null,
@@ -1654,7 +1654,7 @@
     },
     {
       "id": "baseline-tap-house",
-      "name": "Baseline Tap House",
+      "name": "BaseLine Tap House",
       "destination_id": "wdw",
       "area_id": "hollywood-studios",
       "sub_area": "grand-avenue",
@@ -1855,7 +1855,7 @@
     },
     {
       "id": "beaches-and-cream-soda-shop",
-      "name": "Beaches and Cream Soda Shop",
+      "name": "Beaches & Cream Soda Shop",
       "destination_id": "wdw",
       "area_id": "epcot-resort-area",
       "sub_area": null,
@@ -2093,7 +2093,7 @@
     },
     {
       "id": "block-and-hans",
-      "name": "Block and Hans",
+      "name": "Block & Hans",
       "destination_id": "wdw",
       "area_id": "epcot",
       "sub_area": "american-adventure",
@@ -2134,11 +2134,11 @@
     },
     {
       "id": "blue-ribbon-corn-dog",
-      "name": "Blue Ribbon Corn Dog",
+      "name": "Blue Ribbon Corn Dogs",
       "destination_id": "wdw",
-      "area_id": "epcot-resort-area",
+      "area_id": "boardwalk",
       "sub_area": null,
-      "resort_id": "boardwalk-inn",
+      "resort_id": null,
       "venue_kind": "kiosk",
       "service_type": [
         "quick"
@@ -2213,9 +2213,9 @@
       "id": "boardwalk-ice-cream",
       "name": "BoardWalk Ice Cream",
       "destination_id": "wdw",
-      "area_id": "epcot-resort-area",
+      "area_id": "boardwalk",
       "sub_area": null,
-      "resort_id": "boardwalk-inn",
+      "resort_id": null,
       "venue_kind": "kiosk",
       "service_type": [
         "snack"
@@ -2250,9 +2250,9 @@
       "id": "boardwalk-joes-marvelous-margaritas",
       "name": "BoardWalk Joe's Marvelous Margaritas",
       "destination_id": "wdw",
-      "area_id": "epcot-resort-area",
+      "area_id": "boardwalk",
       "sub_area": null,
-      "resort_id": "boardwalk-inn",
+      "resort_id": null,
       "venue_kind": "kiosk",
       "service_type": [
         "snack"
@@ -2456,7 +2456,7 @@
     },
     {
       "id": "breakfast-at-wailulu-bar-and-grill",
-      "name": "Breakfast at Wailulu Bar & Grill",
+      "name": "Wailulu Bar & Grill Breakfast",
       "destination_id": "wdw",
       "area_id": "mk-resort-area",
       "sub_area": null,
@@ -2580,9 +2580,9 @@
       "id": "cake-bake-shop-bakery",
       "name": "The Cake Bake Shop Bakery by Gwendolyn Rogers",
       "destination_id": "wdw",
-      "area_id": "epcot-resort-area",
+      "area_id": "boardwalk",
       "sub_area": null,
-      "resort_id": "boardwalk-inn",
+      "resort_id": null,
       "venue_kind": "snack",
       "service_type": [
         "quick"
@@ -2618,9 +2618,9 @@
       "id": "cake-bake-shop-restaurant",
       "name": "The Cake Bake Shop Restaurant by Gwendolyn Rogers",
       "destination_id": "wdw",
-      "area_id": "epcot-resort-area",
+      "area_id": "boardwalk",
       "sub_area": null,
-      "resort_id": "boardwalk-inn",
+      "resort_id": null,
       "venue_kind": "restaurant",
       "service_type": [
         "table"
@@ -2820,7 +2820,7 @@
     },
     {
       "id": "cape-town-lounge-and-wine-bar",
-      "name": "Cape Town Lounge & Wine Bar",
+      "name": "Cape Town Lounge and Wine Bar",
       "destination_id": "wdw",
       "area_id": "ak-resort-area",
       "sub_area": null,
@@ -2945,7 +2945,7 @@
     },
     {
       "id": "carousel-cafe",
-      "name": "Carousel Cafe",
+      "name": "Carousel Coffee",
       "destination_id": "wdw",
       "area_id": "epcot-resort-area",
       "sub_area": null,
@@ -3147,7 +3147,7 @@
     },
     {
       "id": "centertown-market-grab-and-go",
-      "name": "Centertown Market Grab and Go",
+      "name": "Centertown Market Grab & Go",
       "destination_id": "wdw",
       "area_id": "epcot-resort-area",
       "sub_area": null,
@@ -3357,7 +3357,7 @@
     },
     {
       "id": "cheshire-cafe",
-      "name": "Cheshire Cafe",
+      "name": "Cheshire Café",
       "destination_id": "wdw",
       "area_id": "magic-kingdom",
       "sub_area": "fantasyland",
@@ -3393,7 +3393,7 @@
     },
     {
       "id": "chicken-guy",
-      "name": "Chicken Guy",
+      "name": "Chicken Guy!",
       "destination_id": "wdw",
       "area_id": "disney-springs",
       "sub_area": "town-center",
@@ -3480,7 +3480,7 @@
     },
     {
       "id": "chip-n-dale-cafe",
-      "name": "Chip 'n' Dal's Cafe at Disney's Lake Buena Vista Golf Course",
+      "name": "Chip 'n' Dale's Café at Disney's Lake Buena Vista Golf Course",
       "destination_id": "wdw",
       "area_id": "springs-resort-area",
       "sub_area": null,
@@ -3524,7 +3524,7 @@
     },
     {
       "id": "chip-n-dale-deli-at-disneys-palm-magnolia-oak-trail-golf-course",
-      "name": "Chip 'n' Dale's Cafe at Disney's Palm, Magnolia, and Oak Trail Golf Course",
+      "name": "Chip 'n' Dale's Deli at Disney's Palm, Magnolia, and Oak Trail Golf Courses",
       "destination_id": "wdw",
       "area_id": "mk-resort-area",
       "sub_area": null,
@@ -3770,7 +3770,7 @@
     },
     {
       "id": "city-works-eatery-pour-house",
-      "name": "City Works Eatery and Pour House",
+      "name": "City Works Eatery & Pour House",
       "destination_id": "wdw",
       "area_id": "disney-springs",
       "sub_area": "west-side",
@@ -3813,7 +3813,7 @@
     },
     {
       "id": "coca-cola-rooftop-beverage-bar",
-      "name": "Coca-Cola Rooftop Beverage Bar",
+      "name": "Coca-Cola Store Rooftop Beverage Bar",
       "destination_id": "wdw",
       "area_id": "disney-springs",
       "sub_area": "town-center",
@@ -3894,7 +3894,7 @@
     },
     {
       "id": "connections-cafe",
-      "name": "Connections Cafe",
+      "name": "Connections Café",
       "destination_id": "wdw",
       "area_id": "epcot",
       "sub_area": "world-celebration",
@@ -3975,7 +3975,7 @@
     },
     {
       "id": "contempo-cafe",
-      "name": "Contempo Cafe",
+      "name": "Contempo Café",
       "destination_id": "wdw",
       "area_id": "mk-resort-area",
       "sub_area": null,
@@ -4051,7 +4051,7 @@
     },
     {
       "id": "cookies-of-dublin",
-      "name": "Cookies of Dublin",
+      "name": "Cookes of Dublin",
       "destination_id": "wdw",
       "area_id": "disney-springs",
       "sub_area": "the-landing",
@@ -4175,7 +4175,7 @@
     },
     {
       "id": "cosmic-rays-starlight-cafe",
-      "name": "Cosmic Ray's Starlight Cafe",
+      "name": "Cosmic Ray's Starlight Café",
       "destination_id": "wdw",
       "area_id": "magic-kingdom",
       "sub_area": "tomorrowland",
@@ -4329,7 +4329,7 @@
     },
     {
       "id": "crepes-a-emporter-by-la-creperie-paris",
-      "name": "Crepes A Emporter by La Creperie Paris",
+      "name": "Crêpes À Emporter by La Crêperie de Paris",
       "destination_id": "wdw",
       "area_id": "epcot",
       "sub_area": "france",
@@ -5025,7 +5025,7 @@
     },
     {
       "id": "eight-spoon-cafe",
-      "name": "Eight Spoon Cafe",
+      "name": "Eight Spoon Café",
       "destination_id": "wdw",
       "area_id": "animal-kingdom",
       "sub_area": "discovery-island",
@@ -5064,7 +5064,7 @@
     },
     {
       "id": "el-mercado-de-coronado",
-      "name": "El Mercado De Coronado",
+      "name": "El Mercado de Coronado",
       "destination_id": "wdw",
       "area_id": "ak-resort-area",
       "sub_area": null,
@@ -5396,7 +5396,7 @@
     },
     {
       "id": "everglazed-donuts-and-cold-brew",
-      "name": "Everglazed Donuts and Cold Brew",
+      "name": "Everglazed Donuts & Cold Brew",
       "destination_id": "wdw",
       "area_id": "disney-springs",
       "sub_area": "west-side",
@@ -5443,7 +5443,7 @@
     },
     {
       "id": "everything-pop-shopping-and-dining",
-      "name": "Everything POP Shopping and Dining",
+      "name": "Everything POP Shopping & Dining",
       "destination_id": "wdw",
       "area_id": "sports-resort-area",
       "sub_area": null,
@@ -5565,7 +5565,7 @@
     },
     {
       "id": "fife-and-drum-tavern",
-      "name": "Fife and Drum Tavern",
+      "name": "Fife & Drum Tavern",
       "destination_id": "wdw",
       "area_id": "epcot",
       "sub_area": "american-adventure",
@@ -5655,9 +5655,9 @@
       "id": "flying-fish",
       "name": "Flying Fish",
       "destination_id": "wdw",
-      "area_id": "epcot-resort-area",
+      "area_id": "boardwalk",
       "sub_area": null,
-      "resort_id": "boardwalk-inn",
+      "resort_id": null,
       "venue_kind": "restaurant",
       "service_type": [
         "table"
@@ -5987,9 +5987,9 @@
       "id": "funnel-cake-cart",
       "name": "Funnel Cake Cart",
       "destination_id": "wdw",
-      "area_id": "epcot-resort-area",
+      "area_id": "boardwalk",
       "sub_area": null,
-      "resort_id": "boardwalk-inn",
+      "resort_id": null,
       "venue_kind": "snack",
       "service_type": [
         "quick"
@@ -6029,7 +6029,7 @@
     },
     {
       "id": "garden-grill-restaurant",
-      "name": "The Garden Grill Restaurant",
+      "name": "Garden Grill Restaurant",
       "destination_id": "wdw",
       "area_id": "epcot",
       "sub_area": "world-nature",
@@ -6193,7 +6193,7 @@
     },
     {
       "id": "geo-82",
-      "name": "Geo 82",
+      "name": "GEO-82",
       "destination_id": "wdw",
       "area_id": "epcot",
       "sub_area": "world-celebration",
@@ -6314,7 +6314,7 @@
     },
     {
       "id": "ghiradelli-soda-fountain-and-chocolate-shop",
-      "name": "Ghiradelli Soda Fountain and Chocolate Shop",
+      "name": "Ghirardelli Soda Fountain & Chocolate Shop",
       "destination_id": "wdw",
       "area_id": "disney-springs",
       "sub_area": "marketplace",
@@ -6692,7 +6692,7 @@
     },
     {
       "id": "haagen-dazs",
-      "name": "Haagen Dazs",
+      "name": "Häagen-Dazs",
       "destination_id": "wdw",
       "area_id": "disney-springs",
       "sub_area": "west-side",
@@ -6824,7 +6824,7 @@
     },
     {
       "id": "hollywood-and-vine",
-      "name": "Hollywood and Vine",
+      "name": "Hollywood & Vine",
       "destination_id": "wdw",
       "area_id": "hollywood-studios",
       "sub_area": "echo-lake",
@@ -6866,7 +6866,7 @@
     },
     {
       "id": "hollywood-brown-derby",
-      "name": "Hollywood Brown Derby",
+      "name": "The Hollywood Brown Derby",
       "destination_id": "wdw",
       "area_id": "hollywood-studios",
       "sub_area": "hollywood-blvd",
@@ -6907,7 +6907,7 @@
     },
     {
       "id": "hollywood-brown-derby-lounge",
-      "name": "Hollywood Brown Derby Lounge",
+      "name": "The Hollywood Brown Derby Lounge",
       "destination_id": "wdw",
       "area_id": "hollywood-studios",
       "sub_area": "hollywood-blvd",
@@ -7026,7 +7026,7 @@
     },
     {
       "id": "house-of-blues",
-      "name": "House of Blues",
+      "name": "House of Blues Restaurant & Bar",
       "destination_id": "wdw",
       "area_id": "disney-springs",
       "sub_area": "west-side",
@@ -7075,11 +7075,11 @@
     },
     {
       "id": "hurly-burly",
-      "name": "Hurly Burly",
+      "name": "Hurly-Burly",
       "destination_id": "wdw",
-      "area_id": "epcot-resort-area",
+      "area_id": "boardwalk",
       "sub_area": null,
-      "resort_id": "boardwalk-inn",
+      "resort_id": null,
       "venue_kind": "lounge",
       "service_type": [
         "lounge"
@@ -7120,7 +7120,7 @@
     },
     {
       "id": "hurricane-hannas-grill",
-      "name": "Hurricane Hanna's Grill",
+      "name": "Hurricane Hanna's Waterside Bar and Grill",
       "destination_id": "wdw",
       "area_id": "epcot-resort-area",
       "sub_area": null,
@@ -7660,7 +7660,7 @@
     },
     {
       "id": "jock-lindsays-hangar-bar",
-      "name": "Jock Lindsay's Hangar Bar",
+      "name": "Jock Lindsey's Hangar Bar",
       "destination_id": "wdw",
       "area_id": "disney-springs",
       "sub_area": "the-landing",
@@ -7701,7 +7701,7 @@
     },
     {
       "id": "joffreys-coffee-and-tea-co-at-the-leanding",
-      "name": "Joffrey's Coffee and Tea Company at The Landing at Disney Springs",
+      "name": "Joffrey's Coffee & Tea Company at The Landing at Disney Springs",
       "destination_id": "wdw",
       "area_id": "disney-springs",
       "sub_area": "the-landing",
@@ -7742,7 +7742,7 @@
     },
     {
       "id": "joffreys-handcrafted-smoothies",
-      "name": "Joffrey's Handcrafted Smoothies",
+      "name": "Joffrey's Handcrafted Smoothies at Disney Springs Marketplace",
       "destination_id": "wdw",
       "area_id": "disney-springs",
       "sub_area": "marketplace",
@@ -7825,7 +7825,7 @@
     },
     {
       "id": "jungle-navigation-skipper-canteen",
-      "name": "Jungle Navigation Co LTD Skipper Canteen",
+      "name": "Jungle Navigation Co. LTD Skipper Canteen",
       "destination_id": "wdw",
       "area_id": "magic-kingdom",
       "sub_area": "adventureland",
@@ -8254,7 +8254,7 @@
     },
     {
       "id": "kusafiri-coffee-shop-and-bakery",
-      "name": "Kusafiri Coffee Shop and Bakery",
+      "name": "Kusafiri Coffee Shop & Bakery",
       "destination_id": "wdw",
       "area_id": "animal-kingdom",
       "sub_area": "africa",
@@ -8473,7 +8473,7 @@
     },
     {
       "id": "la-gelateria-toscana",
-      "name": "La Gelateria Toscana",
+      "name": "Gelateria Toscana",
       "destination_id": "wdw",
       "area_id": "epcot",
       "sub_area": "italy",
@@ -8900,7 +8900,7 @@
       "destination_id": "wdw",
       "area_id": "epcot-resort-area",
       "sub_area": null,
-      "resort_id": "boardwalk-inn",
+      "resort_id": "boardwalk-villas",
       "venue_kind": "kiosk",
       "service_type": [
         "quick"
@@ -10482,7 +10482,7 @@
     },
     {
       "id": "oasis-bar-and-grill",
-      "name": "Oasis Bar and Grill",
+      "name": "Oasis Bar & Grill",
       "destination_id": "wdw",
       "area_id": "mk-resort-area",
       "sub_area": null,
@@ -10602,7 +10602,7 @@
     },
     {
       "id": "ohana",
-      "name": "Ohana",
+      "name": "'Ohana",
       "destination_id": "wdw",
       "area_id": "mk-resort-area",
       "sub_area": null,
@@ -10816,7 +10816,7 @@
     },
     {
       "id": "paradiso-37",
-      "name": "Paradiso 37 Taste ofd America",
+      "name": "Paradiso 37, Taste of the Americas",
       "destination_id": "wdw",
       "area_id": "disney-springs",
       "sub_area": "the-landing",
@@ -10945,7 +10945,7 @@
     },
     {
       "id": "pepe-jose-andres",
-      "name": "Pepe by Jose Andres",
+      "name": "Pepe by José Andrés",
       "destination_id": "wdw",
       "area_id": "disney-springs",
       "sub_area": "west-side",
@@ -11232,9 +11232,9 @@
       "id": "pizza-window",
       "name": "Pizza Window",
       "destination_id": "wdw",
-      "area_id": "epcot-resort-area",
+      "area_id": "boardwalk",
       "sub_area": null,
-      "resort_id": "boardwalk-inn",
+      "resort_id": null,
       "venue_kind": "kiosk",
       "service_type": [
         "quick"
@@ -11727,7 +11727,7 @@
     },
     {
       "id": "rainforest-cafe-at-animal-kingdom",
-      "name": "Rainforest Cafe at Animal Kingdom",
+      "name": "Rainforest Cafe at Disney's Animal Kingdom",
       "destination_id": "wdw",
       "area_id": "animal-kingdom",
       "sub_area": "main-entrance",
@@ -11770,7 +11770,7 @@
     },
     {
       "id": "rainforest-cafe-at-disney-springs",
-      "name": "Rainforest Cafe at Disnet Springs Marketplace",
+      "name": "Rainforest Cafe at Disney Springs Marketplace",
       "destination_id": "wdw",
       "area_id": "disney-springs",
       "sub_area": "marketplace",
@@ -12400,9 +12400,9 @@
       "id": "rose-of-gold-afternoon-tea-at-the-cake-bake-shop",
       "name": "Roses of Gold Afternoon Tea at The Cake Bake Shop by Gwendolyn Rogers",
       "destination_id": "wdw",
-      "area_id": "epcot-resort-area",
+      "area_id": "boardwalk",
       "sub_area": null,
-      "resort_id": "boardwalk-inn",
+      "resort_id": null,
       "venue_kind": "event",
       "service_type": [
         "table"
@@ -12437,7 +12437,7 @@
     },
     {
       "id": "rosies-all-american-cafe",
-      "name": "Rosie's All American Cafe",
+      "name": "Rosie's All-American Café",
       "destination_id": "wdw",
       "area_id": "hollywood-studios",
       "sub_area": "sunset-blvd",
@@ -12860,7 +12860,7 @@
     },
     {
       "id": "scat-cats-club-cafe",
-      "name": "Scat Cat's Club - Cafe",
+      "name": "Scat Cat's Club - Café",
       "destination_id": "wdw",
       "area_id": "springs-resort-area",
       "sub_area": null,
@@ -12942,7 +12942,7 @@
     },
     {
       "id": "sci-fi-dine-in-theater",
-      "name": "Sci-Fi Dine-In Theater",
+      "name": "Sci-Fi Dine-In Theater Restaurant",
       "destination_id": "wdw",
       "area_id": "hollywood-studios",
       "sub_area": "commissary-lane",
@@ -13972,7 +13972,7 @@
     },
     {
       "id": "story-book-dining-at-artist-point-with-snow-white",
-      "name": "Story Book Dining at Artist Point With Snow White",
+      "name": "Story Book Dining at Artist Point with Snow White",
       "destination_id": "wdw",
       "area_id": "mk-resort-area",
       "sub_area": null,
@@ -14208,7 +14208,7 @@
     },
     {
       "id": "swirls-on-the-water",
-      "name": "Swirsl on the Water",
+      "name": "Swirls on the Water",
       "destination_id": "wdw",
       "area_id": "disney-springs",
       "sub_area": "marketplace",
@@ -15117,7 +15117,7 @@
     },
     {
       "id": "the-perch",
-      "name": "The Perch at Disney's Grand Floridian Resort and Spa",
+      "name": "The Perch at Disney's Grand Floridian Resort & Spa",
       "destination_id": "wdw",
       "area_id": "mk-resort-area",
       "sub_area": null,
@@ -15289,7 +15289,7 @@
     },
     {
       "id": "the-turf-club-bar-and-grill",
-      "name": "The Turf Club Bar & Grill",
+      "name": "The Turf Club Bar and Grill",
       "destination_id": "wdw",
       "area_id": "springs-resort-area",
       "sub_area": null,
@@ -15377,7 +15377,7 @@
     },
     {
       "id": "three-bridges-bar-and-grill",
-      "name": "Three Bridges Bar & Grill at Villa Del Lago",
+      "name": "Three Bridges Bar and Grill at Villa del Lago",
       "destination_id": "wdw",
       "area_id": "ak-resort-area",
       "sub_area": null,
@@ -15640,7 +15640,7 @@
     },
     {
       "id": "tonys-town-square",
-      "name": "Tony's Town Square",
+      "name": "Tony's Town Square Restaurant",
       "destination_id": "wdw",
       "area_id": "magic-kingdom",
       "sub_area": "main-street",
@@ -15878,9 +15878,9 @@
       "id": "trattoria-al-forno",
       "name": "Trattoria al Forno",
       "destination_id": "wdw",
-      "area_id": "epcot-resort-area",
+      "area_id": "boardwalk",
       "sub_area": null,
-      "resort_id": "boardwalk-inn",
+      "resort_id": null,
       "venue_kind": "restaurant",
       "service_type": [
         "table"
@@ -15957,7 +15957,7 @@
     },
     {
       "id": "trolley-car-cafe",
-      "name": "Trolley Car Cafe",
+      "name": "The Trolley Car Café",
       "destination_id": "wdw",
       "area_id": "hollywood-studios",
       "sub_area": "hollywood-blvd",
@@ -16590,7 +16590,7 @@
     },
     {
       "id": "wetzels-pretzels-snack-stand-at-marketplace",
-      "name": "Wetzel's PretzelsKiosk at Disney Springs Marketplace",
+      "name": "Wetzel's Pretzels Kiosk at Disney Springs Marketplace",
       "destination_id": "wdw",
       "area_id": "disney-springs",
       "sub_area": "marketplace",
@@ -16630,7 +16630,7 @@
     },
     {
       "id": "wetzels-pretzels-snack-stand-at-west-side",
-      "name": "Wetzel's PretzelsKiosk at Disney Springs West Side",
+      "name": "Wetzel's Pretzels Kiosk at Disney Springs West Side",
       "destination_id": "wdw",
       "area_id": "disney-springs",
       "sub_area": "west-side",
@@ -16708,7 +16708,7 @@
     },
     {
       "id": "wine-bar-george",
-      "name": "Wine Bar George - A Restaurant & Bar",
+      "name": "Wine Bar George – A Restaurant & Bar",
       "destination_id": "wdw",
       "area_id": "disney-springs",
       "sub_area": "the-landing",
@@ -16914,7 +16914,7 @@
     },
     {
       "id": "yak-yeti-local-foods-cafe",
-      "name": "Yak and Yeti Local Foods Cafe",
+      "name": "Yak & Yeti Local Food Cafes",
       "destination_id": "wdw",
       "area_id": "animal-kingdom",
       "sub_area": "asia",
@@ -16959,7 +16959,7 @@
     },
     {
       "id": "yak-yeti-quality-beverages",
-      "name": "Yak and Yeti Quality Beverages",
+      "name": "Yak & Yeti Quality Beverages",
       "destination_id": "wdw",
       "area_id": "animal-kingdom",
       "sub_area": "asia",
@@ -17005,7 +17005,7 @@
     },
     {
       "id": "yak-yeti-restaurant",
-      "name": "Yak and Yeti Restaurant",
+      "name": "Yak & Yeti Restaurant",
       "destination_id": "wdw",
       "area_id": "animal-kingdom",
       "sub_area": "asia",
@@ -17049,7 +17049,7 @@
     },
     {
       "id": "yesake",
-      "name": "YeSake",
+      "name": "YeSake Kiosk",
       "destination_id": "wdw",
       "area_id": "disney-springs",
       "sub_area": "west-side",
