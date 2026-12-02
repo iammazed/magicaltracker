@@ -1,6 +1,6 @@
 {
-  "version": "bb3d396fe6e7",
-  "generated_at": "2026-12-02T05:01:11.623Z",
+  "version": "d8e643431a48",
+  "generated_at": "2026-12-02T05:35:57.040Z",
   "destinations": [
     {
       "id": "wdw",
@@ -6751,8 +6751,8 @@
       "is_character_breakfast_dining": false,
       "is_signature": false,
       "status": "temporarily-closed",
-      "lat": null,
-      "lng": null,
+      "lat": 28.36526701206446,
+      "lng": -81.52897640240109,
       "description": "Drift by for root beer floats, sundaes and other treats at this hut tucked beside Castaway Creek. Or grab a “shovel” and dig in to a Sand Pail—2 kinds of soft-serve topped with waffle cone and cookie pieces, hot fudge, sprinkles and more!",
       "tags": [],
       "keywords": [
@@ -8957,8 +8957,8 @@
       "is_character_breakfast_dining": false,
       "is_signature": false,
       "status": "temporarily-closed",
-      "lat": null,
-      "lng": null,
+      "lat": 28.364936003274668,
+      "lng": -81.52865499833658,
       "description": "Leaning toward a quick bite and a beer? Find all that and more here: rice bowls, burgers, pizza, hot dogs, sandwiches, salads and wraps along with plant-based options! Plus, wet your whistle with an assortment of beverages, including a featured ale and wine.",
       "tags": [
         "lunch"
@@ -9133,8 +9133,8 @@
       "is_character_breakfast_dining": false,
       "is_signature": false,
       "status": "temporarily-closed",
-      "lat": null,
-      "lng": null,
+      "lat": 28.366171617820527,
+      "lng": -81.5289008242224,
       "description": "Shimmy over to this shack on the beach for frozen or on-the-rocks surfside specials, select beers or any drink from the full bar menu. Try the tequila-based Miss Tilly or the \"tubular\" Mojitos.",
       "tags": [],
       "keywords": [
@@ -9339,8 +9339,8 @@
       "is_character_breakfast_dining": false,
       "is_signature": false,
       "status": "temporarily-closed",
-      "lat": null,
-      "lng": null,
+      "lat": 28.365555585472638,
+      "lng": -81.53014450026824,
       "description": "Drop into Lou’s when the tide is low and buoy your appetite with a selection of wraps and snacks. Or, just kick back and relax as you soak up some suds—including beer, wine and frozen cocktails. Open seasonally.",
       "tags": [],
       "keywords": [
@@ -13530,8 +13530,8 @@
       "is_character_breakfast_dining": false,
       "is_signature": false,
       "status": "temporarily-closed",
-      "lat": null,
-      "lng": null,
+      "lat": 28.366718797028266,
+      "lng": -81.52949481354459,
       "description": "Hang 10 and drop in to Snack Shack for on-the-go grub and refreshing beverages.",
       "tags": [],
       "keywords": [
@@ -16451,8 +16451,8 @@
       "is_character_breakfast_dining": false,
       "is_signature": false,
       "status": "temporarily-closed",
-      "lat": null,
-      "lng": null,
+      "lat": 28.366785928550854,
+      "lng": -81.52956087996294,
       "description": "Steer your crew toward this shipwreck-inspired eatery to find featured items like fish baskets, salads and chicken wraps. A perfect storm of dessert items, soft drinks, draft beer and wine are also available.",
       "tags": [
         "lunch",

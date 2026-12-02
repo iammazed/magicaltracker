@@ -409,18 +409,48 @@ count is evidence, not proof, and OSM may simply still be carrying the closed ar
 Hollywood Studios: `Dinosaur Gertie's Ice Cream of Extinction` (45 m),
 `Joffrey's Coffee` (62 m), two points named `Concessions` (201 m and 256 m).
 
-## Typhoon Lagoon: six rows waiting for a pin, 2026-12-02
+## Typhoon Lagoon: six rows, pinned 2026-12-02
 
-These are the **only six rows in the catalog with no coordinates**, and they are
-deliberately like that. Every other field was read off each venue's own page on
-disneyworld.com; coordinates have no published source, so they are the one field
-that has to come off imagery by hand.
+**Done.** All six were read off imagery by the owner and are in `data/venues.csv`;
+the values live there and are deliberately not copied here so the two cannot
+drift. Every row in the catalog has coordinates again — 400 of 400.
 
-The app is built for this and none of the other 394 rows had ever exercised it:
+For about a day these were the only six rows in the catalog without them, which
+exercised a path nothing had used before and which turned out to be built
+correctly throughout: the schema's CHECK is written `is null or between ...`,
 `visible()` in `cluster.ts` filters null coordinates out with a type guard,
-`sortByDistance` sorts them last, and the venue screen hides both "Show on map"
-and "Directions". So they are searchable, loggable and countable today, and
-simply absent from the map until the numbers land.
+`sortByDistance` sorts them last, the venue screen hides both "Show on map" and
+"Directions", and `validate-data` already had the warning "lat is empty — drop a
+pin in Google Maps" waiting for someone to need it.
+
+### The pins are the best-corroborated set in this file
+
+OSM as a detector, never a source. Five of the six have a counterpart OSM names,
+and the agreement is **a median of 4 m** against the 25 m baseline the Magic
+Kingdom pass established:
+
+| row | OSM counterpart | apart |
+|---|---|---|
+| `leaning-palms` | "Leaning Palms" | **3 m** |
+| `lets-go-slurpin` | "Let's Go Slurpin'" | **4 m** |
+| `lowtide-lous` | "Lowtide Lou's" | **4 m** |
+| `typhoon-tillys` | "Typhoon Tillie's" (OSM spells it Tillie's) | **6 m** |
+| `happy-landings-ice-cream` | "Happy Landings Ice Cream" | **24 m** |
+
+### One flag, and the detector cannot settle it
+
+**`snack-shack` and `typhoon-tillys` are 9.9 m apart, and both sit on the same
+building.** Snack Shack's pin is 4 m from OSM's "Typhoon Tillie's" and Typhoon
+Tilly's own pin is 6 m from that same point. OSM carries no "Snack Shack" at
+all, so there is nothing external to adjudicate with — this is the
+nominate-but-cannot-adjudicate case written up at the top of this file.
+
+Two readings, both plausible: they are adjacent windows of one counter building,
+which is common at a water park and would make both pins right; or one pin is on
+the wrong structure. **Worth one look at imagery when the park reopens**, since
+Snack Shack's blurb — "Hang 10 and drop in to Snack Shack for on-the-go grub" —
+says nothing about where it is, and the park being shut means no photographs of
+an open window to go by.
 
 **They are all `temporarily-closed`,** which is Disney's own word on all six
 pages: "Disney's Typhoon Lagoon water park is currently closed for
@@ -437,6 +467,8 @@ would never reach the app at all.
 | `lowtide-lous` | Lowtide Lou's | nothing locating; "Open seasonally" |
 | `snack-shack` | Snack Shack | nothing locating |
 
+
+
 Each row's `snack_menu_url` or `lunch_menu_url` is its Disney page, so the
 description and photos are one click away while you are aiming.
 
@@ -451,13 +483,19 @@ description and photos are one click away while you are aiming.
   no page or a stale count. Worth a glance when the park reopens and the list
   populates again.
 
-### If the pins are hard to place
+### Leads: two OSM names in this park with no catalog row
 
-OSM covers this park and can be queried as a detector the same way the Magic
-Kingdom and the Animal Kingdom passes used it — it would give a distance, a
-direction and a neighbouring landmark for each of the six, which is exactly the
-help that makes a pin easy to aim without ever copying a value. Ask for it
-rather than guessing at a hut beside Castaway Creek from memory.
+Recorded because the detector query produced them and they are cheap to check,
+and **nothing here goes in as a row without a Disney page to read first.** Both
+are candidates for the seventh dining option Disney's own page counts and the
+sitemap does not list.
+
+- **Surf Doggies** — 13 m from Let's Go Slurpin', so right beside the beach bar.
+- **Crush 'n' Gusher Hot Dog Cart** — 74 m from Let's Go Slurpin', 135 m from
+  the cluster's centre.
+
+A cart is exactly the kind of thing Disney counts in a total and gives no page
+to, which would explain 7 against 6 without either source being wrong.
 
 ## After editing data/venues.csv
 
