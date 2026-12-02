@@ -1,6 +1,6 @@
 {
-  "version": "eab112586820",
-  "generated_at": "2026-12-02T04:24:59.022Z",
+  "version": "bb3d396fe6e7",
+  "generated_at": "2026-12-02T05:01:11.623Z",
   "destinations": [
     {
       "id": "wdw",
@@ -6731,6 +6731,48 @@
       "lounge_menu_url": null
     },
     {
+      "id": "happy-landings-ice-cream",
+      "name": "Happy Landings Ice Cream",
+      "destination_id": "wdw",
+      "area_id": "typhoon-lagoon",
+      "sub_area": null,
+      "resort_id": null,
+      "venue_kind": "kiosk",
+      "service_type": [
+        "quick"
+      ],
+      "dining_style": [
+        "snack"
+      ],
+      "cuisine": "american",
+      "price_tier": 1,
+      "reservations_recommended": false,
+      "is_character_dinner_dining": false,
+      "is_character_breakfast_dining": false,
+      "is_signature": false,
+      "status": "temporarily-closed",
+      "lat": null,
+      "lng": null,
+      "description": "Drift by for root beer floats, sundaes and other treats at this hut tucked beside Castaway Creek. Or grab a “shovel” and dig in to a Sand Pail—2 kinds of soft-serve topped with waffle cone and cookie pieces, hot fudge, sprinkles and more!",
+      "tags": [],
+      "keywords": [
+        "typhoon-lagoon",
+        "quick",
+        "kiosk",
+        "snack",
+        "ice-cream",
+        "soft-serve",
+        "sundaes",
+        "root-beer-floats",
+        "treats"
+      ],
+      "dinner_menu_url": null,
+      "lunch_menu_url": null,
+      "breakfast_menu_url": null,
+      "snack_menu_url": "https://disneyworld.disney.go.com/dining/typhoon-lagoon/happy-landings-ice-cream/menus/snack/",
+      "lounge_menu_url": null
+    },
+    {
       "id": "harambe-fruit-market",
       "name": "Harambe Fruit Market",
       "destination_id": "wdw",
@@ -8895,6 +8937,56 @@
       "lounge_menu_url": null
     },
     {
+      "id": "leaning-palms",
+      "name": "Leaning Palms",
+      "destination_id": "wdw",
+      "area_id": "typhoon-lagoon",
+      "sub_area": null,
+      "resort_id": null,
+      "venue_kind": "restaurant",
+      "service_type": [
+        "quick"
+      ],
+      "dining_style": [
+        "a-la-carte"
+      ],
+      "cuisine": "american",
+      "price_tier": 1,
+      "reservations_recommended": false,
+      "is_character_dinner_dining": false,
+      "is_character_breakfast_dining": false,
+      "is_signature": false,
+      "status": "temporarily-closed",
+      "lat": null,
+      "lng": null,
+      "description": "Leaning toward a quick bite and a beer? Find all that and more here: rice bowls, burgers, pizza, hot dogs, sandwiches, salads and wraps along with plant-based options! Plus, wet your whistle with an assortment of beverages, including a featured ale and wine.",
+      "tags": [
+        "lunch"
+      ],
+      "keywords": [
+        "typhoon-lagoon",
+        "quick",
+        "restaurant",
+        "alcohol",
+        "beer",
+        "wine",
+        "burgers",
+        "pizza",
+        "hot-dogs",
+        "sandwiches",
+        "salads",
+        "wraps",
+        "rice-bowls",
+        "plant-based",
+        "mobile-order"
+      ],
+      "dinner_menu_url": null,
+      "lunch_menu_url": "https://disneyworld.disney.go.com/dining/typhoon-lagoon/leaning-palms/menus/lunch/",
+      "breakfast_menu_url": null,
+      "snack_menu_url": null,
+      "lounge_menu_url": null
+    },
+    {
       "id": "leaping-horse-libations",
       "name": "Leaping Horse Libations",
       "destination_id": "wdw",
@@ -9018,6 +9110,50 @@
       "lunch_menu_url": null,
       "breakfast_menu_url": null,
       "snack_menu_url": "https://disneyworld.disney.go.com/en_CA/dining/epcot/les-vins-des-chefs-de-france/menus/bar-%E2%80%93-lounge/",
+      "lounge_menu_url": null
+    },
+    {
+      "id": "lets-go-slurpin",
+      "name": "Let's Go Slurpin'",
+      "destination_id": "wdw",
+      "area_id": "typhoon-lagoon",
+      "sub_area": null,
+      "resort_id": null,
+      "venue_kind": "lounge",
+      "service_type": [
+        "table"
+      ],
+      "dining_style": [
+        "a-la-carte"
+      ],
+      "cuisine": "american",
+      "price_tier": 1,
+      "reservations_recommended": false,
+      "is_character_dinner_dining": false,
+      "is_character_breakfast_dining": false,
+      "is_signature": false,
+      "status": "temporarily-closed",
+      "lat": null,
+      "lng": null,
+      "description": "Shimmy over to this shack on the beach for frozen or on-the-rocks surfside specials, select beers or any drink from the full bar menu. Try the tequila-based Miss Tilly or the \"tubular\" Mojitos.",
+      "tags": [],
+      "keywords": [
+        "typhoon-lagoon",
+        "lounge",
+        "bar",
+        "table",
+        "alcohol",
+        "beer",
+        "cocktails",
+        "frozen",
+        "mojito",
+        "tequila",
+        "beach"
+      ],
+      "dinner_menu_url": null,
+      "lunch_menu_url": null,
+      "breakfast_menu_url": null,
+      "snack_menu_url": null,
       "lounge_menu_url": null
     },
     {
@@ -9180,6 +9316,50 @@
       "lunch_menu_url": "https://disneyworld.disney.go.com/en_CA/dining/epcot/lotus-blossom-cafe/menus/lunch-and-dinner/",
       "breakfast_menu_url": null,
       "snack_menu_url": null,
+      "lounge_menu_url": null
+    },
+    {
+      "id": "lowtide-lous",
+      "name": "Lowtide Lou's",
+      "destination_id": "wdw",
+      "area_id": "typhoon-lagoon",
+      "sub_area": null,
+      "resort_id": null,
+      "venue_kind": "kiosk",
+      "service_type": [
+        "quick"
+      ],
+      "dining_style": [
+        "snack"
+      ],
+      "cuisine": "american",
+      "price_tier": 1,
+      "reservations_recommended": false,
+      "is_character_dinner_dining": false,
+      "is_character_breakfast_dining": false,
+      "is_signature": false,
+      "status": "temporarily-closed",
+      "lat": null,
+      "lng": null,
+      "description": "Drop into Lou’s when the tide is low and buoy your appetite with a selection of wraps and snacks. Or, just kick back and relax as you soak up some suds—including beer, wine and frozen cocktails. Open seasonally.",
+      "tags": [],
+      "keywords": [
+        "typhoon-lagoon",
+        "quick",
+        "kiosk",
+        "snack",
+        "seasonal",
+        "alcohol",
+        "beer",
+        "wine",
+        "cocktails",
+        "frozen",
+        "wraps"
+      ],
+      "dinner_menu_url": null,
+      "lunch_menu_url": null,
+      "breakfast_menu_url": null,
+      "snack_menu_url": "https://disneyworld.disney.go.com/dining/typhoon-lagoon/low-tide-lou/menus/snack/",
       "lounge_menu_url": null
     },
     {
@@ -13330,6 +13510,47 @@
       "lounge_menu_url": null
     },
     {
+      "id": "snack-shack",
+      "name": "Snack Shack",
+      "destination_id": "wdw",
+      "area_id": "typhoon-lagoon",
+      "sub_area": null,
+      "resort_id": null,
+      "venue_kind": "kiosk",
+      "service_type": [
+        "quick"
+      ],
+      "dining_style": [
+        "snack"
+      ],
+      "cuisine": "american",
+      "price_tier": 1,
+      "reservations_recommended": false,
+      "is_character_dinner_dining": false,
+      "is_character_breakfast_dining": false,
+      "is_signature": false,
+      "status": "temporarily-closed",
+      "lat": null,
+      "lng": null,
+      "description": "Hang 10 and drop in to Snack Shack for on-the-go grub and refreshing beverages.",
+      "tags": [],
+      "keywords": [
+        "typhoon-lagoon",
+        "quick",
+        "kiosk",
+        "snack",
+        "alcohol",
+        "beer",
+        "wine",
+        "beverages"
+      ],
+      "dinner_menu_url": null,
+      "lunch_menu_url": null,
+      "breakfast_menu_url": null,
+      "snack_menu_url": "https://disneyworld.disney.go.com/dining/typhoon-lagoon/snack-shack/menus/snack/",
+      "lounge_menu_url": null
+    },
+    {
       "id": "sommerfest",
       "name": "Sommerfest",
       "destination_id": "wdw",
@@ -16205,6 +16426,54 @@
       ],
       "dinner_menu_url": "https://disneyworld.disney.go.com/en_CA/dining/epcot/tutto-italia-ristorante/menus/dinner/",
       "lunch_menu_url": "https://disneyworld.disney.go.com/en_CA/dining/epcot/tutto-italia-ristorante/menus/lunch/",
+      "breakfast_menu_url": null,
+      "snack_menu_url": null,
+      "lounge_menu_url": null
+    },
+    {
+      "id": "typhoon-tillys",
+      "name": "Typhoon Tilly's",
+      "destination_id": "wdw",
+      "area_id": "typhoon-lagoon",
+      "sub_area": null,
+      "resort_id": null,
+      "venue_kind": "kiosk",
+      "service_type": [
+        "quick"
+      ],
+      "dining_style": [
+        "a-la-carte"
+      ],
+      "cuisine": "american",
+      "price_tier": 1,
+      "reservations_recommended": false,
+      "is_character_dinner_dining": false,
+      "is_character_breakfast_dining": false,
+      "is_signature": false,
+      "status": "temporarily-closed",
+      "lat": null,
+      "lng": null,
+      "description": "Steer your crew toward this shipwreck-inspired eatery to find featured items like fish baskets, salads and chicken wraps. A perfect storm of dessert items, soft drinks, draft beer and wine are also available.",
+      "tags": [
+        "lunch",
+        "dinner"
+      ],
+      "keywords": [
+        "typhoon-lagoon",
+        "quick",
+        "kiosk",
+        "alcohol",
+        "beer",
+        "wine",
+        "fish",
+        "salads",
+        "wraps",
+        "dessert",
+        "soda",
+        "mobile-order"
+      ],
+      "dinner_menu_url": "https://disneyworld.disney.go.com/dining/typhoon-lagoon/typhoon-tilly/menus/lunch-and-dinner/",
+      "lunch_menu_url": "https://disneyworld.disney.go.com/dining/typhoon-lagoon/typhoon-tilly/menus/lunch-and-dinner/",
       "breakfast_menu_url": null,
       "snack_menu_url": null,
       "lounge_menu_url": null

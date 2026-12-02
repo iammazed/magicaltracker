@@ -409,6 +409,56 @@ count is evidence, not proof, and OSM may simply still be carrying the closed ar
 Hollywood Studios: `Dinosaur Gertie's Ice Cream of Extinction` (45 m),
 `Joffrey's Coffee` (62 m), two points named `Concessions` (201 m and 256 m).
 
+## Typhoon Lagoon: six rows waiting for a pin, 2026-12-02
+
+These are the **only six rows in the catalog with no coordinates**, and they are
+deliberately like that. Every other field was read off each venue's own page on
+disneyworld.com; coordinates have no published source, so they are the one field
+that has to come off imagery by hand.
+
+The app is built for this and none of the other 394 rows had ever exercised it:
+`visible()` in `cluster.ts` filters null coordinates out with a type guard,
+`sortByDistance` sorts them last, and the venue screen hides both "Show on map"
+and "Directions". So they are searchable, loggable and countable today, and
+simply absent from the map until the numbers land.
+
+**They are all `temporarily-closed`,** which is Disney's own word on all six
+pages: "Disney's Typhoon Lagoon water park is currently closed for
+refurbishment ... will reopen on **January 27, 2027**." Deliberately not
+`permanently-closed` — `useVenues` filters that value out entirely, so the rows
+would never reach the app at all.
+
+| row | name | what Disney's blurb says about where it is |
+|---|---|---|
+| `happy-landings-ice-cream` | Happy Landings Ice Cream | "this hut tucked beside **Castaway Creek**" |
+| `lets-go-slurpin` | Let's Go Slurpin' | "this **shack on the beach**" |
+| `typhoon-tillys` | Typhoon Tilly's | "this **shipwreck-inspired** eatery" |
+| `leaning-palms` | Leaning Palms | nothing locating; it is the park's main quick service, so near the entrance |
+| `lowtide-lous` | Lowtide Lou's | nothing locating; "Open seasonally" |
+| `snack-shack` | Snack Shack | nothing locating |
+
+Each row's `snack_menu_url` or `lunch_menu_url` is its Disney page, so the
+description and photos are one click away while you are aiming.
+
+### Two things to do at the same time
+
+- **`lowtide-lous` should become `seasonal`, not `open`, when the park
+  reopens.** Its own blurb ends "Open seasonally", so it is both things at once
+  and `status` holds one value; the park closure is the current fact and the
+  seasonal pattern is the one that outlives it. Easy to lose otherwise.
+- **Disney's dining page claims "7 dining options" and the sitemap lists six.**
+  Six venue pages exist and all six are here. The seventh is either a cart with
+  no page or a stale count. Worth a glance when the park reopens and the list
+  populates again.
+
+### If the pins are hard to place
+
+OSM covers this park and can be queried as a detector the same way the Magic
+Kingdom and the Animal Kingdom passes used it — it would give a distance, a
+direction and a neighbouring landmark for each of the six, which is exactly the
+help that makes a pin easy to aim without ever copying a value. Ask for it
+rather than guessing at a hut beside Castaway Creek from memory.
+
 ## After editing data/venues.csv
 
 ```
