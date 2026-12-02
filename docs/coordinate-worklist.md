@@ -437,20 +437,22 @@ Kingdom pass established:
 | `typhoon-tillys` | "Typhoon Tillie's" (OSM spells it Tillie's) | **6 m** |
 | `happy-landings-ice-cream` | "Happy Landings Ice Cream" | **24 m** |
 
-### One flag, and the detector cannot settle it
+### The one flag, now closed
 
-**`snack-shack` and `typhoon-tillys` are 9.9 m apart, and both sit on the same
-building.** Snack Shack's pin is 4 m from OSM's "Typhoon Tillie's" and Typhoon
+`snack-shack` and `typhoon-tillys` sit 9.9 m apart and both land on the same
+building: Snack Shack's pin is 4 m from OSM's "Typhoon Tillie's" and Typhoon
 Tilly's own pin is 6 m from that same point. OSM carries no "Snack Shack" at
-all, so there is nothing external to adjudicate with — this is the
-nominate-but-cannot-adjudicate case written up at the top of this file.
+all, so the detector could nominate this and not adjudicate it — the case
+written up at the top of this file.
 
-Two readings, both plausible: they are adjacent windows of one counter building,
-which is common at a water park and would make both pins right; or one pin is on
-the wrong structure. **Worth one look at imagery when the park reopens**, since
-Snack Shack's blurb — "Hang 10 and drop in to Snack Shack for on-the-go grub" —
-says nothing about where it is, and the park being shut means no photographs of
-an open window to go by.
+**Settled by the owner on Google Maps, 2026-12-02: they are on the same building,
+next to each other.** So both pins are correct and neither moves. Two rows, one
+structure, adjacent windows — the same shape as `thirsty-river-bar` and
+`trek-snacks` at Animal Kingdom, which OSM carries as a single point called
+"Thirsty River Bar & Trek Snacks".
+
+Worth keeping in mind for the map rather than the data: that makes a seventh pair
+under 15 m apart, and at park zoom they cluster.
 
 **They are all `temporarily-closed`,** which is Disney's own word on all six
 pages: "Disney's Typhoon Lagoon water park is currently closed for
@@ -496,6 +498,26 @@ sitemap does not list.
 
 A cart is exactly the kind of thing Disney counts in a total and gives no page
 to, which would explain 7 against 6 without either source being wrong.
+
+**A seventh row was asked for on 2026-12-02 and could not be added. The count is
+real and the name is not published.** What was checked:
+
+- Disney's sitemap carries **six** `/dining/typhoon-lagoon/` venue pages. All six
+  are in the catalog.
+- The "7 dining options" figure is an Angular live-region counter in the page's
+  HTML; the venue list itself is fetched client-side, so no name for a seventh
+  appears anywhere in the page.
+- `Surf Doggies` has **no page at all** on disneyworld.com — the sitemap has no
+  match for it in any section.
+- `Crush 'n' Gusher` exists on Disney's site only as an **attraction**
+  (`/attractions/typhoon-lagoon/crush-and-gusher/`). The OSM feature is a cart
+  named after the ride, not a dining page.
+
+So naming a seventh row would mean typing it out of OpenStreetMap, which this
+repo forbids twice over: rows are never populated from anything but Disney's own
+page, and OSM is ODbL — a detector, never a source. **Two things would settle it
+and both are cheap:** the dining list will populate and name all seven when the
+park reopens on 2027-01-27, or in-park signage will, for anyone standing there.
 
 ## After editing data/venues.csv
 
