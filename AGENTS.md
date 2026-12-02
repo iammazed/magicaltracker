@@ -776,14 +776,63 @@ apostrophe.** `Chef's Table at Victoria and Alberts` has one apostrophe and need
 first scan could not see it. A rule written as "find the names with none" cannot find the names
 with some.
 
-Deliberately left for a decision of their own, because each is a catalog-wide convention and not a
-one-row fix — changing two rows out of twenty-seven would make the column less consistent, not
-more: Disney prints `Café` with an accent on 2 rows where the catalog has 27 unaccented `Cafe`s;
-`Häagen-Dazs®`; `La Crêperie de Paris`; an en dash in `Topolino's Terrace – Flavors of the
-Riviera`; `&` rather than `and` in several; and the fuller `Hurricane Hanna's Waterside Bar and
-Grill`. Three separate defects also surfaced and are NOT apostrophes: `Cookies of Dublin` should
-be **Cookes of Dublin**, `Rainforest Cafe at Disnet Springs Marketplace` has a typo, and both
-Wetzel's rows read `Wetzel's PretzelsKiosk` with a missing space.
+Those conventions were deferred for a decision of their own and then settled as one sweep — see
+the full audit below, which is the entry to read before touching a name again.
+
+### The name audit, and why it had to read raw bytes
+
+Every name Disney publishes a page for was checked on 2026-12-01: **300 of the 394 rows, and 86
+disagreed.** The fixes are in `4385ac6`. What is worth preserving is the method, because the
+first method was not good enough and it would have introduced errors.
+
+**A fetch tool renders a page through a model, so it cannot audit a glyph.** Three separate
+WebFetch runs each volunteered the same caveat: they could not vouch for straight versus curly
+apostrophes, precomposed versus combining accents, en dash versus hyphen, or `®`. Those
+characters ARE the audit. And the tool was demonstrably wrong at least once — it reported an en
+dash in `Topolino's Terrace – Flavors of the Riviera` where the raw `<h1>` has a plain hyphen, so
+trusting it would have "fixed" a row that was already right.
+
+So the audit is `curl --compressed`, a regex over the `<h1>`, and a comparison of code points.
+`scripts/` holds no copy of it because it is a one-off, but the shape is worth repeating: raw
+bytes, Disney's own heading, 0.35s between requests, resumable TSV. **When the thing being
+checked IS the encoding, no renderer can stand between you and the bytes.**
+
+**Disney has no global rule for the ampersand and this catalog was wrong in both directions.**
+`Ale & Compass`, `Beaches & Cream`, `Hollywood & Vine`, `Block & Hans`, `Kusafiri Coffee Shop &
+Bakery`, `Yak & Yeti` — and `Three Bridges Bar and Grill`, `The Turf Club Bar and Grill`, `Cape
+Town Lounge and Wine Bar`, `Pecos Bill Tall Tale Inn and Cafe`. It is per venue. Do not "tidy"
+one of these toward the other; read its page.
+
+**Five things are deliberately NOT copied from Disney's heading**, each settled by their own
+`<title>` rather than by taste:
+
+- `®`, `™` and `©` are stripped. Seventeen rows would otherwise carry a symbol in a phone list,
+  and Disney's own titles drop them about half the time.
+- Four rows keep the catalog's name because the heading is worse: it shouts `EARL OF SANDWICH`
+  and `STARBUCKS` where the titles are title-cased, and gives `T-REX` without the `Restaurant`
+  its own title carries.
+- Marketing and status suffixes go: `— New!`, `— Now Open!`, `- Temporarily Unavailable`. The
+  last one especially, because **status is a COLUMN here** and the same fact in two places
+  starts disagreeing the day it changes.
+- Curly apostrophes fold to straight, the convention on all 63 rows that carry one.
+- Three rows are skipped rather than renamed because their menu URL points at the venue that
+  HOSTS them, so the heading is somebody else's name. A row's URL is not proof of its identity.
+
+**A clever rule lost to four hand-checked exceptions.** "Re-case any shouted word the `<title>`
+spells in title case" produced `Earl OF Sandwich`, because `OF` is two letters and fell through
+the length guard, and it lowercased the deliberate `POP` in `Everything POP Shopping & Dining`.
+The exception list is three lines and cannot do either.
+
+**Edit the CSV through `csv.writer`, not string replacement, once a value can contain a comma.**
+`Paradiso 37, Taste of the Americas` spliced textually adds a field. Check first that the file
+round-trips `csv.reader` -> `csv.writer` byte-identically — `data/venues.csv` does, with
+`QUOTE_MINIMAL` — and then only the rows actually changed will move in the diff.
+
+Typos the audit found, as a reminder that a hand-typed catalog drifts in ways no convention
+covers: `Paradiso 37 Taste ofd America`, `Swirsl on the Water`, `Ghiradelli`, `Disnet Springs`,
+`Chip 'n' Dal's`, `Jock Lindsay's` (Disney spells it Lindsey's), `Cookies of Dublin` (Cookes),
+`Wetzel's PretzelsKiosk`, `Carousel Cafe` (Carousel Coffee), and a row whose id is
+`chip-n-dale-deli` that was named Cafe.
 
 ## Auth
 
@@ -3277,6 +3326,25 @@ diffable, and reviewable; the database is downstream of them.
   and the importer. `data/README.md` is the human-readable mirror; update both together.
 - **Imports upsert, never delete.** A truncated CSV cannot wipe the catalog. Rows in the database
   with no CSV match are reported as orphans for you to remove deliberately.
+- **A venue's `area_id` is whatever Disney's own page says, and a district is not a resort.**
+  All sixteen BoardWalk venues were filed `area_id = epcot-resort-area`, `resort_id =
+  boardwalk-inn`, which asserts every one of them is inside the hotel. Their pages say three
+  different things: **"Located at Disney's BoardWalk"** for eleven, **"Located in Disney's
+  BoardWalk Inn at EPCOT Resort Area"** for three, and **"Located in Disney's BoardWalk Villas"**
+  for one. The district form is `area_id = boardwalk` with an EMPTY `resort_id`, which is how all
+  63 Disney Springs rows are already filed. Fixed in `4385ac6`.
+
+  **An area with zero venues is a symptom, not a fact about the resort.** `boardwalk` existed in
+  `areas`, had a tone in `AreaTone`, and held nothing — so it never appeared as a filter chip
+  (the chips drop empty areas) and never earned a passport stamp. The cause was twelve rows in
+  the wrong place, not a gap in the catalog.
+
+  **And the diagnosis that got there was wrong first.** The empty area was reported to the owner
+  as "a tester at BoardWalk Inn cannot find Flying Fish at all", which was false — Flying Fish
+  has been in the catalog throughout. He checked, pointed out that Disney files it under
+  BoardWalk rather than BoardWalk Inn, and that correction is what found the real defect. An
+  empty bucket looks like missing data and is just as often misfiled data; **count the rows
+  before claiming any are absent.**
 
 **Catalog scope is decided — do not widen it without being asked.** A venue belongs in
 `venues.csv` if a non-guest can book a table there, regardless of who owns the building;
