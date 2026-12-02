@@ -1,6 +1,6 @@
 {
-  "version": "d8e643431a48",
-  "generated_at": "2026-12-02T05:35:57.040Z",
+  "version": "03284fefd7c0",
+  "generated_at": "2026-12-02T06:34:17.909Z",
   "destinations": [
     {
       "id": "wdw",
@@ -14425,6 +14425,50 @@
       "lunch_menu_url": null,
       "breakfast_menu_url": null,
       "snack_menu_url": "https://disneyworld.disney.go.com/dining/magic-kingdom/sunshine-tree-terrace/menus/snack/",
+      "lounge_menu_url": null
+    },
+    {
+      "id": "surf-doggies",
+      "name": "Surf Doggies",
+      "destination_id": "wdw",
+      "area_id": "typhoon-lagoon",
+      "sub_area": null,
+      "resort_id": null,
+      "venue_kind": "kiosk",
+      "service_type": [
+        "quick"
+      ],
+      "dining_style": [
+        "snack"
+      ],
+      "cuisine": "american",
+      "price_tier": 1,
+      "reservations_recommended": false,
+      "is_character_dinner_dining": false,
+      "is_character_breakfast_dining": false,
+      "is_signature": false,
+      "status": "temporarily-closed",
+      "lat": 28.36606121268485,
+      "lng": -81.52887388524296,
+      "description": "Get stoked for totally awesome eats like hot dogs, bratwurst and Mickey pretzels—plus some of your favorite refreshing beverages!",
+      "tags": [],
+      "keywords": [
+        "typhoon-lagoon",
+        "quick",
+        "kiosk",
+        "snack",
+        "hot-dogs",
+        "bratwurst",
+        "pretzels",
+        "beverages",
+        "alcohol",
+        "beer",
+        "wine"
+      ],
+      "dinner_menu_url": null,
+      "lunch_menu_url": null,
+      "breakfast_menu_url": null,
+      "snack_menu_url": "https://disneyworld.disney.go.com/dining/typhoon-lagoon/surf-doggies/menus/snack/",
       "lounge_menu_url": null
     },
     {

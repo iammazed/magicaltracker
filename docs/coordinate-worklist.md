@@ -409,11 +409,15 @@ count is evidence, not proof, and OSM may simply still be carrying the closed ar
 Hollywood Studios: `Dinosaur Gertie's Ice Cream of Extinction` (45 m),
 `Joffrey's Coffee` (62 m), two points named `Concessions` (201 m and 256 m).
 
-## Typhoon Lagoon: six rows, pinned 2026-12-02
+## Typhoon Lagoon: seven rows, pinned 2026-12-02
 
-**Done.** All six were read off imagery by the owner and are in `data/venues.csv`;
-the values live there and are deliberately not copied here so the two cannot
-drift. Every row in the catalog has coordinates again — 400 of 400.
+**Done.** All seven were read off imagery by the owner and are in
+`data/venues.csv`; the values live there and are deliberately not copied here so
+the two cannot drift. Every row in the catalog has coordinates — 401 of 401.
+
+Six came from the sitemap. The seventh, **Surf Doggies**, was found because the
+owner spotted it on Google Maps after this file had already declared it
+unaddable — see the correction below.
 
 For about a day these were the only six rows in the catalog without them, which
 exercised a path nothing had used before and which turned out to be built
@@ -485,39 +489,46 @@ description and photos are one click away while you are aiming.
   no page or a stale count. Worth a glance when the park reopens and the list
   populates again.
 
-### Leads: two OSM names in this park with no catalog row
+### The seventh: Surf Doggies, and a correction worth keeping
 
-Recorded because the detector query produced them and they are cheap to check,
-and **nothing here goes in as a row without a Disney page to read first.** Both
-are candidates for the seventh dining option Disney's own page counts and the
-sitemap does not list.
+This section said, a few hours earlier on 2026-12-02, that **"Surf Doggies has no
+page at all on disneyworld.com"** and that a seventh row therefore could not be
+added without typing it out of OpenStreetMap. **That was wrong.**
+`/dining/typhoon-lagoon/surf-doggies/` exists, answers 200, is 990 KB of real
+page with its own `<h1>`, its own "Located at Disney's Typhoon Lagoon Water Park"
+line, a snack menu and a price range — **it is simply missing from Disney's
+sitemap**, which is the index the earlier search trusted.
 
-- **Surf Doggies** — 13 m from Let's Go Slurpin', so right beside the beach bar.
-- **Crush 'n' Gusher Hot Dog Cart** — 74 m from Let's Go Slurpin', 135 m from
-  the cluster's centre.
+**A sitemap is an index, not a census.** It is fine for finding pages and worth
+nothing for proving one does not exist. Test the URL.
 
-A cart is exactly the kind of thing Disney counts in a total and gives no page
-to, which would explain 7 against 6 without either source being wrong.
+So Surf Doggies went in like the other six, every field off its own page:
 
-**A seventh row was asked for on 2026-12-02 and could not be added. The count is
-real and the name is not published.** What was checked:
+> Get stoked for totally awesome eats like hot dogs, bratwurst and Mickey
+> pretzels—plus some of your favorite refreshing beverages!
 
-- Disney's sitemap carries **six** `/dining/typhoon-lagoon/` venue pages. All six
-  are in the catalog.
-- The "7 dining options" figure is an Angular live-region counter in the page's
-  HTML; the venue list itself is fetched client-side, so no name for a seventh
-  appears anywhere in the page.
-- `Surf Doggies` has **no page at all** on disneyworld.com — the sitemap has no
-  match for it in any section.
-- `Crush 'n' Gusher` exists on Disney's site only as an **attraction**
-  (`/attractions/typhoon-lagoon/crush-and-gusher/`). The OSM feature is a cart
-  named after the ride, not a dining page.
+Shaped like `snack-shack` and `happy-landings-ice-cream` — the other two with no
+facts strip and a snack menu — so kiosk, quick service, snack. The owner read the
+pin off Google Maps and it corroborates better than most: **6.7 m** from the
+point OSM names "Surf Doggies", and 12.6 m from our own `lets-go-slurpin` row,
+which is the same spacing OSM gives that pair. Disney's "7 dining options" now
+reconciles exactly: six in the sitemap plus this one.
 
-So naming a seventh row would mean typing it out of OpenStreetMap, which this
-repo forbids twice over: rows are never populated from anything but Disney's own
-page, and OSM is ODbL — a detector, never a source. **Two things would settle it
-and both are cheap:** the dining list will populate and name all seven when the
-park reopens on 2027-01-27, or in-park signage will, for anyone standing there.
+### Crush 'n' Gusher is an attraction, and the 200 is a trap
+
+The other OSM lead stays out, and testing it properly is what shows why.
+`/dining/typhoon-lagoon/crush-n-gusher/` is a 404, but
+**`/dining/typhoon-lagoon/crush-and-gusher/` answers 200** — and it is the raft
+ride. Its `<link rel="canonical">` points at
+`/attractions/typhoon-lagoon/crush-and-gusher/`, its title reads "Typhoon Lagoon
+Attractions", its blurb is about shooting the chute, and it carries no menu link
+at all.
+
+**Disney's `/dining/<park>/<slug>/` path will serve a non-dining entity happily,
+so a 200 under `/dining/` is not evidence of a restaurant. The canonical URL is
+the test.** OSM's "Crush 'n' Gusher Hot Dog Cart" is a cart named after the ride,
+and if Disney gives it no page of its own then it is not a row — the rule is
+unchanged and this time it actually applies.
 
 ## After editing data/venues.csv
 

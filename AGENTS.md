@@ -3326,6 +3326,28 @@ diffable, and reviewable; the database is downstream of them.
   and the importer. `data/README.md` is the human-readable mirror; update both together.
 - **Imports upsert, never delete.** A truncated CSV cannot wipe the catalog. Rows in the database
   with no CSV match are reported as orphans for you to remove deliberately.
+- **A sitemap is an index, not a census; and a 200 under `/dining/` is not a restaurant.**
+  Two opposite traps, both hit on 2026-12-02 while establishing whether Typhoon Lagoon has a
+  seventh dining location, and each one produced a confident wrong answer.
+
+  **Absence from the sitemap proves nothing.** `Surf Doggies` was declared unaddable because
+  `sitemap.xml` has no match for it in any section — and
+  `/dining/typhoon-lagoon/surf-doggies/` exists, answers 200, and is a full 990 KB page with its
+  own `<h1>`, its own "Located at Disney's Typhoon Lagoon Water Park" line, a snack menu and a
+  price range. Disney's sitemap lists six of that park's seven venues. **Test the URL before
+  concluding a page does not exist**; a `curl -o /dev/null -w '%{http_code}'` is one line.
+
+  **Presence of a 200 proves nothing either.** `/dining/typhoon-lagoon/crush-and-gusher/` also
+  answers 200, and it is the raft ride: its `<link rel="canonical">` points at
+  `/attractions/typhoon-lagoon/crush-and-gusher/`, its title says "Typhoon Lagoon Attractions",
+  and it carries no menu link. The `/dining/<park>/<slug>/` path will serve any entity it can
+  resolve. **The canonical URL is the test**, not the path you asked for — and a venue page also
+  carries a menu link and a price range, which an attraction does not.
+
+  Compressed transfer size is not page size, either: that Surf Doggies page arrived as 120 KB
+  over the wire with `--compressed` and looked like a soft 404 next to the ~900 KB the real pages
+  decompress to. Measure the decoded bytes.
+
 - **A venue's `area_id` is whatever Disney's own page says, and a district is not a resort.**
   All sixteen BoardWalk venues were filed `area_id = epcot-resort-area`, `resort_id =
   boardwalk-inn`, which asserts every one of them is inside the hotel. Their pages say three
