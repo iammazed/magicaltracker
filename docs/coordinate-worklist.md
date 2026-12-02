@@ -238,6 +238,12 @@ behind it is right to within about 25 m.
 
 Three rows are still worth a human's time, and only the first is a coordinate.
 
+**Closed on 2026-12-01.** Both open coordinates were read off imagery and applied,
+Hollywood Scoops' land was settled by Disney's own page, and nine further pins were
+re-read at the same time. The per-row record is under each heading below; the sweep's
+own numbers did not move — still 41 of 43 matched rows within 60 m at a median of
+25 m, and the only two beyond 60 m are the same two bad name pairings.
+
 ### Backlot Express — the one real coordinate question
 
 - `backlot-express`, Hollywood Studios, `echo-lake`, open, restaurant
@@ -252,6 +258,19 @@ Three rows are still worth a human's time, and only the first is a coordinate.
   Echo Lake group.
 - Read it off imagery. It is a sit-down counter-service building, so it has a
   roof to aim at rather than a cart.
+
+**Fixed 2026-12-01**, read off imagery, in `data/venues.csv`. The old value was the
+only one in either park carried to just four decimal places, which is about 11 m of
+slack on its own. The pin moved **43 m north-east**, and the detector agrees with the
+move without having been able to nominate it: the nearest OSM dining to the new pin is
+Oasis Canteen at **56 m**, where the old pin was **78 m** from it. Oasis Canteen is an
+Echo Lake stand, so the new position sits with the land the row claims.
+
+The land test still flags this row, and that is now expected rather than unresolved:
+Echo Lake's leave-one-out median is 143 m away and Commissary Lane's is 118 m, a gap of
+25 m. Backlot Express genuinely stands on that boundary behind Star Tours, so the test
+is measuring the park's geometry — the same failure mode written up at the end of this
+section. Disney lists it in Echo Lake; `sub_area` stays.
 
 ### Hollywood Scoops — the coordinate is right, the land is the question
 
@@ -269,6 +288,18 @@ Three rows are still worth a human's time, and only the first is a coordinate.
 - It matters because the app groups and filters by land, so a row in the wrong
   land is missing from the list a guest standing in front of it would use.
 
+**Fixed 2026-12-01: `sub_area` is now `sunset-blvd`.** Disney's own page for the venue
+says "Located in Sunset Boulevard at Disney's Hollywood Studios", which is the published
+source this row needed and the reason not to settle it from the catalog alone. Three
+things agree: Disney's page, the geometry (42 m from Sunset Boulevard's leave-one-out
+median, 171 m from Hollywood Boulevard's), and **the row's own `keywords` field, which
+already read `sunset-blvd`** while `sub_area` said otherwise — a contradiction inside a
+single row, and a cheap check worth running across the catalog some time.
+
+The coordinate was re-read too and moved **6 m north-west**, which is inside the noise
+floor either way: it is now 25 m from OSM's Hollywood Scoops where it was 21 m. The
+later human reading wins on principle, not on that number.
+
 ### Market and Neighborhood Bakery — no external coverage at all
 
 - `market` and `neighborhood-bakery`, Hollywood Studios, `pixar-plaza`, both
@@ -282,6 +313,54 @@ Three rows are still worth a human's time, and only the first is a coordinate.
   problem as `ale-and-compass-lounge-restaurant` above, where two rows could
   not be told apart in a list. Whatever disneyworld.com calls it is better than
   "Market".
+
+### Nine more pins re-read off imagery, 2026-12-01
+
+Read by hand and applied to `data/venues.csv`; the values live there and are deliberately
+not copied here, so the two cannot drift apart. What is worth keeping is how far each one
+actually moved, because **seven of the nine moved less than 10 m** — they are
+confirmations of the existing pin, not corrections of it.
+
+| row | moved | OSM, before -> after |
+|---|---|---|
+| `dawa-bar` | 30 m SE | 41 m -> **17 m** |
+| `tamu-tamu-refreshments` | 21 m S | 25 m -> **4 m** |
+| `kusafiri-coffee-shop-and-bakery` | 16 m S | 32 m -> **18 m** |
+| `mahindi` | 8 m E | no OSM point of its own; nearest named is Tamu Tamu |
+| `drinkwallah` | 5 m W | 28 m -> 30 m |
+| `pizzafari` | 4 m NW | 32 m -> 32 m |
+| `flame-tree-barbecue` | 4 m S | 35 m -> 31 m |
+| `isle-of-java` | 3 m SW | 25 m -> 22 m |
+| `ronto-roasters` | 2 m SW | 25 m -> 23 m |
+
+Three improved clearly against the detector, none got worse by more than 4 m, and the
+park-wide figures were unchanged. `isle-of-java` and `flame-tree-barbecue` are in the
+false-positive table below, and the re-read confirms them: a human looking at the same
+imagery put both within 4 m of where they already were.
+
+Two of these left pins closer together than they were — `mahindi` and
+`tamu-tamu-refreshments` are now 9.2 m apart, `harambe-fruit-market` and `kusafiri` 10.6 m,
+`dawa-bar` and `tusker-house-restaurant` 11.0 m. All three are correct: those are adjacent
+windows around Harambe. It does mean nine pairs in these two parks now sit under 15 m
+apart, which is a map-rendering question rather than a data one.
+
+### Two coordinates with no catalog row
+
+Both came back with a pin but no row to put it on, and **neither became a row.** A
+coordinate is not a reason to add a venue; Disney's own listing is.
+
+- **Royal Anandapur Tea Company** (Asia) — `disneyworld.com/dining/animal-kingdom/
+  royal-anandapur-tea-company/` returns **404**, so Disney publishes no dining page for it.
+  The park's dining list says "28 dining options" and the catalog carries exactly 28 Animal
+  Kingdom rows; the readable half of that list, A through N, matches our rows name for name
+  with nothing left over. OSM's nearest feature to the pin is Yak & Yeti Local Foods Cafe at
+  15 m, and OSM carries no tea company anywhere in the bbox. No row until a Disney page says
+  otherwise.
+- **Zuri's Sweets Shop** (Africa) — Disney lists it under `/shops/`, not `/dining/`, and
+  prints "Located in Africa at Disney's Animal Kingdom Theme Park". Note the spelling:
+  **Sweets**, not Sweet. It does take mobile orders for treats, so whether a sweets shop
+  belongs in a dining catalog is the owner's call and not a data error either way. Today's
+  membership test is Disney's dining list, and it is not on it.
 
 ### False positives — do not "fix" these
 
@@ -321,6 +400,11 @@ Snacks` (116 m), `Trilo-Bites` (74 m), `The Feeding Ground` (43 m). Note that
 the catalog has **no DinoLand `sub_area` at all** — the Animal Kingdom lands it
 carries are Africa, Asia, Discovery Island, Pandora and the main entrance. That
 is either correct because the area closed, or a gap; disneyworld.com settles it.
+
+Partly settled on 2026-12-01: the park's dining list reports **"28 dining options"** and the
+catalog holds exactly 28 Animal Kingdom rows, which leaves no room for four more. The list
+page truncates after Nomad Lounge, so none of these four names was seen either way — the
+count is evidence, not proof, and OSM may simply still be carrying the closed area.
 
 Hollywood Studios: `Dinosaur Gertie's Ice Cream of Extinction` (45 m),
 `Joffrey's Coffee` (62 m), two points named `Concessions` (201 m and 256 m).
