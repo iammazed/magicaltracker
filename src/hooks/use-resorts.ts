@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 
 import { useCatalog } from '@/hooks/use-catalog';
 import type { CatalogResort } from '@/lib/catalog-db';
+import { foldForSearch } from '@/lib/search';
 
 /**
  * The resort half of the catalog. Mirrors `use-venues` deliberately — same
@@ -68,11 +69,13 @@ export function useFilteredResorts(
   { search, tier }: { search: string; tier: string | null },
 ) {
   return useMemo(() => {
-    const q = search.trim().toLowerCase();
+    // 31 of 35 resort names begin with "Disney's", so a raw substring match
+    // meant typing `disneys` found nothing. See `lib/search.ts`.
+    const q = foldForSearch(search);
     return resorts.filter((r) => {
       if (tier && r.tier !== tier) return false;
       if (!q) return true;
-      return r.name.toLowerCase().includes(q);
+      return foldForSearch(r.name).includes(q);
     });
   }, [resorts, search, tier]);
 }

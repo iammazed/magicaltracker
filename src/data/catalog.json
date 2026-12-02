@@ -1,6 +1,6 @@
 {
-  "version": "e3c274fc5c80",
-  "generated_at": "2026-12-02T02:47:20.348Z",
+  "version": "c46fb0662f16",
+  "generated_at": "2026-12-02T03:54:57.276Z",
   "destinations": [
     {
       "id": "wdw",
@@ -1327,7 +1327,7 @@
     },
     {
       "id": "auntie-gravitys-galactic-goodies",
-      "name": "Auntie Gravitys Galactic Goodies",
+      "name": "Auntie Gravity's Galactic Goodies",
       "destination_id": "wdw",
       "area_id": "magic-kingdom",
       "sub_area": "tomorrowland",
@@ -2248,7 +2248,7 @@
     },
     {
       "id": "boardwalk-joes-marvelous-margaritas",
-      "name": "BoardWalk Joes Marvelous Margaritas",
+      "name": "BoardWalk Joe's Marvelous Margaritas",
       "destination_id": "wdw",
       "area_id": "epcot-resort-area",
       "sub_area": null,
@@ -2864,7 +2864,7 @@
     },
     {
       "id": "capt-cooks",
-      "name": "Capt. Cooks",
+      "name": "Capt. Cook's",
       "destination_id": "wdw",
       "area_id": "mk-resort-area",
       "sub_area": null,
@@ -2986,7 +2986,7 @@
     },
     {
       "id": "caseys-corner",
-      "name": "Caseys Corner",
+      "name": "Casey's Corner",
       "destination_id": "wdw",
       "area_id": "magic-kingdom",
       "sub_area": "main-street",
@@ -3025,7 +3025,7 @@
     },
     {
       "id": "catalina-eddies",
-      "name": "Catalina Eddies",
+      "name": "Catalina Eddie's",
       "destination_id": "wdw",
       "area_id": "hollywood-studios",
       "sub_area": "sunset-blvd",
@@ -3232,7 +3232,7 @@
     },
     {
       "id": "chef-mickeys",
-      "name": "Chef Mickeys",
+      "name": "Chef Mickey's",
       "destination_id": "wdw",
       "area_id": "mk-resort-area",
       "sub_area": null,
@@ -3315,7 +3315,7 @@
     },
     {
       "id": "chefs-table-at-victoria-and-alberts",
-      "name": "Chef's Table at Victoria and Alberts",
+      "name": "Chef's Table at Victoria & Albert's",
       "destination_id": "wdw",
       "area_id": "mk-resort-area",
       "sub_area": null,
@@ -3652,7 +3652,7 @@
     },
     {
       "id": "cinderellas-royal-table",
-      "name": "Cinderellas Royal Table",
+      "name": "Cinderella's Royal Table",
       "destination_id": "wdw",
       "area_id": "magic-kingdom",
       "sub_area": "fantasyland",
@@ -3694,7 +3694,7 @@
     },
     {
       "id": "citricos",
-      "name": "Citricos",
+      "name": "Cítricos",
       "destination_id": "wdw",
       "area_id": "mk-resort-area",
       "sub_area": null,
@@ -3732,7 +3732,7 @@
     },
     {
       "id": "citricos-lounge",
-      "name": "Citricos Lounge",
+      "name": "Cítricos Lounge",
       "destination_id": "wdw",
       "area_id": "mk-resort-area",
       "sub_area": null,
@@ -4175,7 +4175,7 @@
     },
     {
       "id": "cosmic-rays-starlight-cafe",
-      "name": "Cosmic Rays Starlight Cafe",
+      "name": "Cosmic Ray's Starlight Cafe",
       "destination_id": "wdw",
       "area_id": "magic-kingdom",
       "sub_area": "tomorrowland",
@@ -4410,7 +4410,7 @@
     },
     {
       "id": "crocketts-tavern",
-      "name": "Crocketts Tavern",
+      "name": "Crockett's Tavern",
       "destination_id": "wdw",
       "area_id": "mk-resort-area",
       "sub_area": null,
@@ -5735,7 +5735,7 @@
     },
     {
       "id": "friars-nook",
-      "name": "The Friars Nook",
+      "name": "The Friar's Nook",
       "destination_id": "wdw",
       "area_id": "magic-kingdom",
       "sub_area": "fantasyland",
@@ -6157,7 +6157,7 @@
     },
     {
       "id": "gastons-tavern",
-      "name": "Gastons Tavern",
+      "name": "Gaston's Tavern",
       "destination_id": "wdw",
       "area_id": "magic-kingdom",
       "sub_area": "fantasyland",
@@ -7120,7 +7120,7 @@
     },
     {
       "id": "hurricane-hannas-grill",
-      "name": "Hurricane Hannas Grill",
+      "name": "Hurricane Hanna's Grill",
       "destination_id": "wdw",
       "area_id": "epcot-resort-area",
       "sub_area": null,
@@ -7911,7 +7911,7 @@
     },
     {
       "id": "kat-sakas-kettle",
-      "name": "Kat Sakas Kettle",
+      "name": "Kat Saka's Kettle",
       "destination_id": "wdw",
       "area_id": "hollywood-studios",
       "sub_area": "galaxys-edge",
@@ -9760,7 +9760,7 @@
     },
     {
       "id": "marthas-vineyard",
-      "name": "Marthas Vineyard",
+      "name": "Martha's Vineyard",
       "destination_id": "wdw",
       "area_id": "epcot-resort-area",
       "sub_area": null,
@@ -10230,7 +10230,7 @@
     },
     {
       "id": "narcoossees",
-      "name": "Narcoossees",
+      "name": "Narcoossee's",
       "destination_id": "wdw",
       "area_id": "mk-resort-area",
       "sub_area": null,
@@ -10563,7 +10563,7 @@
     },
     {
       "id": "ogas-cantina",
-      "name": "Ogas Cantina",
+      "name": "Oga's Cantina",
       "destination_id": "wdw",
       "area_id": "hollywood-studios",
       "sub_area": "galaxys-edge",
@@ -11559,7 +11559,7 @@
     },
     {
       "id": "prince-erics-village-market",
-      "name": "Prince Erics Village Market",
+      "name": "Prince Eric's Village Market",
       "destination_id": "wdw",
       "area_id": "magic-kingdom",
       "sub_area": "fantasyland",
@@ -11640,7 +11640,7 @@
     },
     {
       "id": "queen-victorias-room-at-victoria-and-alberts",
-      "name": "Queen Victoria's Room at Victoria's and Alberts",
+      "name": "Queen Victoria's Room at Victoria & Albert's",
       "destination_id": "wdw",
       "area_id": "mk-resort-area",
       "sub_area": null,
@@ -12437,7 +12437,7 @@
     },
     {
       "id": "rosies-all-american-cafe",
-      "name": "Rosies All American Cafe",
+      "name": "Rosie's All American Cafe",
       "destination_id": "wdw",
       "area_id": "hollywood-studios",
       "sub_area": "sunset-blvd",
@@ -12982,7 +12982,7 @@
     },
     {
       "id": "sebastians-bistro",
-      "name": "Sebastians Bistro",
+      "name": "Sebastian's Bistro",
       "destination_id": "wdw",
       "area_id": "epcot-resort-area",
       "sub_area": null,
@@ -14682,7 +14682,7 @@
     },
     {
       "id": "the-artists-palette",
-      "name": "The Artists Palette",
+      "name": "The Artist's Palette",
       "destination_id": "wdw",
       "area_id": "springs-resort-area",
       "sub_area": null,
@@ -14937,7 +14937,7 @@
     },
     {
       "id": "the-magic-of-new-years-eve-at-california-grill",
-      "name": "The Magic of New Years Eve at California Grill",
+      "name": "The Magic of New Year's Eve at California Grill",
       "destination_id": "wdw",
       "area_id": "mk-resort-area",
       "sub_area": null,
@@ -15117,7 +15117,7 @@
     },
     {
       "id": "the-perch",
-      "name": "The Perch at Disneys Grand Floridian Resort and Spa",
+      "name": "The Perch at Disney's Grand Floridian Resort and Spa",
       "destination_id": "wdw",
       "area_id": "mk-resort-area",
       "sub_area": null,
@@ -15469,7 +15469,7 @@
     },
     {
       "id": "todd-englishs-bluezoo",
-      "name": "Todd Englishs bluezoo",
+      "name": "Todd English's bluezoo",
       "destination_id": "wdw",
       "area_id": "epcot-resort-area",
       "sub_area": null,
@@ -15510,7 +15510,7 @@
     },
     {
       "id": "todd-englishs-bluezoo-lounge",
-      "name": "Todd Englishs bluezoo Lounge",
+      "name": "Todd English's bluezoo Lounge",
       "destination_id": "wdw",
       "area_id": "epcot-resort-area",
       "sub_area": null,
@@ -15640,7 +15640,7 @@
     },
     {
       "id": "tonys-town-square",
-      "name": "Tonys Town Square",
+      "name": "Tony's Town Square",
       "destination_id": "wdw",
       "area_id": "magic-kingdom",
       "sub_area": "main-street",
@@ -15679,7 +15679,7 @@
     },
     {
       "id": "topolinos-terrace-flavors-of-the-riviera",
-      "name": "Topolinos Terrace - Flavors of the Riviera",
+      "name": "Topolino's Terrace - Flavors of the Riviera",
       "destination_id": "wdw",
       "area_id": "epcot-resort-area",
       "sub_area": null,
@@ -15760,7 +15760,7 @@
     },
     {
       "id": "trader-sams-grog-grotto",
-      "name": "Trader Sams Grog Grotto",
+      "name": "Trader Sam's Grog Grotto",
       "destination_id": "wdw",
       "area_id": "mk-resort-area",
       "sub_area": null,
@@ -15799,7 +15799,7 @@
     },
     {
       "id": "trader-sams-tiki-terrace",
-      "name": "Trader Sams Tiki Terrace",
+      "name": "Trader Sam's Tiki Terrace",
       "destination_id": "wdw",
       "area_id": "mk-resort-area",
       "sub_area": null,
@@ -15837,7 +15837,7 @@
     },
     {
       "id": "trails-end-restaurant",
-      "name": "Trails End Restaurant",
+      "name": "Trail's End Restaurant",
       "destination_id": "wdw",
       "area_id": "mk-resort-area",
       "sub_area": null,
@@ -16341,7 +16341,7 @@
     },
     {
       "id": "victoria-and-alberts",
-      "name": "The Dining Room at Victoria & Alberts",
+      "name": "The Dining Room at Victoria & Albert's",
       "destination_id": "wdw",
       "area_id": "mk-resort-area",
       "sub_area": null,
@@ -16793,7 +16793,7 @@
     },
     {
       "id": "woodys-lunch-box",
-      "name": "Woodys Lunch Box",
+      "name": "Woody's Lunch Box",
       "destination_id": "wdw",
       "area_id": "hollywood-studios",
       "sub_area": "toy-story-land",

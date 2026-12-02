@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 
 import { useCatalog } from '@/hooks/use-catalog';
 import type { CatalogArea, CatalogVenue } from '@/lib/catalog-db';
+import { foldForSearch } from '@/lib/search';
 
 /**
  * The venue half of the catalog.
@@ -117,7 +118,10 @@ export function useFilteredVenues(
   const f = { ...NO_FILTERS, ...filters };
 
   return useMemo(() => {
-    const q = f.search.trim().toLowerCase();
+    // Folded, not just lowercased: a raw substring match meant an apostrophe
+    // or an accent in a name made that name unfindable by anybody typing it
+    // the obvious way. See `lib/search.ts`.
+    const q = foldForSearch(f.search);
 
     return venues.filter((v) => {
       if (f.areaId && v.area_id !== f.areaId) return false;
@@ -153,10 +157,10 @@ export function useFilteredVenues(
       // Keywords are free-form search fodder — 'alcohol', 'bakery', a resort
       // nickname — so they are searchable but never read by the badge engine.
       return (
-        v.name.toLowerCase().includes(q) ||
-        (v.cuisine ?? '').toLowerCase().includes(q) ||
-        (v.sub_area ?? '').toLowerCase().includes(q) ||
-        v.keywords.some((k) => k.toLowerCase().includes(q))
+        foldForSearch(v.name).includes(q) ||
+        foldForSearch(v.cuisine ?? '').includes(q) ||
+        foldForSearch(v.sub_area ?? '').includes(q) ||
+        v.keywords.some((k) => foldForSearch(k).includes(q))
       );
     });
   }, [

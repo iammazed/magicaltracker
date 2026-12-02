@@ -10,6 +10,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useTrips } from '@/hooks/use-trips';
 import { tapPicked, tapSaved } from '@/lib/haptics';
 import type { Trip } from '@/lib/local-db';
+import { foldForSearch } from '@/lib/search';
 
 /**
  * Where you are sleeping — one resort, or two.
@@ -242,10 +243,11 @@ function ResortSheet({
   const [search, setSearch] = useState('');
 
   const matches = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    // See `lib/search.ts` — "Disney's" is untypeable against a raw substring.
+    const q = foldForSearch(search);
     return resorts
       .filter((r) => r.id !== excludeId)
-      .filter((r) => (q ? r.name.toLowerCase().includes(q) : true));
+      .filter((r) => (q ? foldForSearch(r.name).includes(q) : true));
   }, [resorts, search, excludeId]);
 
   return (

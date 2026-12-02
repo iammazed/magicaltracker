@@ -12,6 +12,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useTrips } from '@/hooks/use-trips';
 import { nightsBetween } from '@/lib/calendar';
 import { todayISO } from '@/lib/local-db';
+import { foldForSearch } from '@/lib/search';
 
 /**
  * The trip planner.
@@ -85,10 +86,11 @@ export function TripPlanner({
   const canSave = !!start && !!end && finalName.length > 0 && !atLimit;
   const nights = start && end ? nightsBetween(start, end) : 0;
 
-  const matches = resortSearch.trim()
-    ? resorts
-        .filter((r) => r.name.toLowerCase().includes(resortSearch.toLowerCase()))
-        .slice(0, 5)
+  // Folded both sides, because almost every resort is "Disney's something"
+  // and a raw substring match made the apostrophe untypeable. `lib/search.ts`.
+  const resortQuery = foldForSearch(resortSearch);
+  const matches = resortQuery
+    ? resorts.filter((r) => foldForSearch(r.name).includes(resortQuery)).slice(0, 5)
     : [];
   const chosen = resorts.find((r) => r.id === resortId) ?? null;
 

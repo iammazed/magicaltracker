@@ -725,6 +725,66 @@ pipe-separated values because filters and the achievement engine need them that 
 (`titleCase`, `formatCuisine`, `formatList`, `formatSubArea`), so a fix lands once instead of in
 every screen that happens to show the field. Pipes become commas; pipes are storage, not UI.
 
+**Every name search folds both sides through `src/lib/search.ts`, and a raw `includes` is a
+bug.** Each of the four searches in the app was
+`haystack.toLowerCase().includes(query.toLowerCase())`, so one punctuation mark in a name made
+that name unfindable by anybody typing it the obvious way. Typing `gastons` did not find
+**Gaston's Tavern**. `disneys grand floridian` found nothing at all, because **31 of the 35 resort
+names begin with "Disney's"** — and that search is the trip planner's resort picker, which is how
+a trip gets a hotel. Sixty-three venue names carry an apostrophe.
+
+An accent is worse, because it fails from the first character and cannot be typed around:
+`Cítricos` was reachable only through its keywords, never by typing its name on a US keyboard.
+
+`foldForSearch` lowercases, folds Latin-1 accents to their base letter, and drops everything that
+is not a letter or a digit — **spaces included**. Dropping spaces too is the part worth
+understanding: keeping them fixes the apostrophe and breaks the hyphen, since `All-Star` has to
+fold to either `allstar` or `all star` and whichever is chosen, somebody typing the other gets
+nothing. Removing both makes the two spellings the same string. The cost is that a query can match
+across a word boundary it never spanned, which is how `royal table` finds Cinderella's Royal
+Table. Across 429 names that trade is obviously worth taking: a false positive in a list is
+recoverable and a venue nobody can find is not.
+
+It uses a fold TABLE rather than `normalize('NFD')` plus `\p{M}`, because that one-liner needs
+full `String.prototype.normalize` and Unicode property escapes, neither of which Hermes
+guarantees across the versions this app runs on. An unmapped character survives as itself and is
+then dropped by the alphanumeric filter, so a surprise degrades to "ignored" rather than throwing.
+
+Verified headlessly against the built catalog with `npx tsx`: **all 429 names are findable when
+typed plainly**, plus thirteen hand cases including `allstar`, `royal table`, `citricos` and a
+punctuation-only query folding to the empty string. Pure and in `lib/` for `calendar.ts`'s reason
+— importing it must not pull React Native in.
+
+### The apostrophe pass, 2026-12-01
+
+Thirty-five names were missing an apostrophe and `Cítricos` was missing its accent. All of them
+were read off **disneyworld.com**, per the rule above this one: the page heading where the fetch
+returned it, the browser title where the body came back truncated. Every one of the 35 is now
+spelled as Disney spells it.
+
+**Two were checked and deliberately not changed** — Disney prints `Siestas Cantina` and
+`Stargazers Bar` with no apostrophe, and both were on the candidate list. That is the whole
+argument for reading the page: a model's instinct adds an apostrophe to anything ending in s, and
+would have introduced two errors while fixing thirty-five.
+
+**The apostrophe is the straight one, U+0027.** All 63 names in the column that carry one use it
+and none uses U+2019; a mixed column sorts and searches two ways. Disney's own pages are
+inconsistent about it, so this is the catalog's convention rather than theirs.
+
+**The detector had a hole worth remembering: it skipped any name that already contained an
+apostrophe.** `Chef's Table at Victoria and Alberts` has one apostrophe and needs two, and the
+first scan could not see it. A rule written as "find the names with none" cannot find the names
+with some.
+
+Deliberately left for a decision of their own, because each is a catalog-wide convention and not a
+one-row fix — changing two rows out of twenty-seven would make the column less consistent, not
+more: Disney prints `Café` with an accent on 2 rows where the catalog has 27 unaccented `Cafe`s;
+`Häagen-Dazs®`; `La Crêperie de Paris`; an en dash in `Topolino's Terrace – Flavors of the
+Riviera`; `&` rather than `and` in several; and the fuller `Hurricane Hanna's Waterside Bar and
+Grill`. Three separate defects also surfaced and are NOT apostrophes: `Cookies of Dublin` should
+be **Cookes of Dublin**, `Rainforest Cafe at Disnet Springs Marketplace` has a typo, and both
+Wetzel's rows read `Wetzel's PretzelsKiosk` with a missing space.
+
 ## Auth
 
 **Guest mode is the default and stays first-class.** Everything works with no account. Signing in
