@@ -3311,6 +3311,71 @@ diffable, and reviewable; the database is downstream of them.
   OSM is also wrong sometimes, and not rarely: of the 22 rows it flagged as more than 60 m out,
   16 were ours and **6 were OSM's**. A disagreement is a question, not a verdict. The worklist
   names those six so a later sweep does not move a correct row to the wrong place.
+- **Two sources are only two sources if they are independent, and a field that never varies is
+  not a source at all.** Maji Pool Bar took three cheap answers and all three were wrong. Disney's
+  own page says *"Located in Disney's Animal Kingdom Villas - Kidani Village"* — and **Sanaa's
+  page says the identical sentence**, though Sanaa is in the lobby block and Maji is out at a
+  pool 170 m away. **A location field identical across every venue in a resort is a filing field,
+  not a position:** read it to check `resort_id` and never to place a pin. Then Disney's resort
+  map and Google both drew the two venues on top of each other, which looked like two
+  independent sources beating OSM — except a resort amenity's place entry commonly resolves to
+  the resort's ADDRESS point, which at Kidani is the lobby. One address used twice is not two
+  confirmations, and the stored coordinate sat at that same lobby point, which is what a
+  geocoded-and-never-placed row looks like.
+
+  **What settled it was a physical measurement, not another opinion:** the pool was 169 m from
+  the stored pin and 42 m from OSM's. A venue Disney itself types "Pool Bar" cannot be 169 m from
+  the nearest pool. Imagery then found a structure at the pool's edge matching the venue's own
+  photographs, 4 m from OSM's point. **Ask what the venue physically IS, find that object on
+  imagery, and treat every map's pin as a hint** — including OSM's.
+
+- **A name-matching sweep cannot see a row OSM does not name, and that blind spot is where the
+  errors live.** Three passes over this catalog compared rows to OSM points by NAME, so of 401
+  rows only 249 were ever tested, and a row inside the 60 m threshold passed regardless of how it
+  got there. **Audit the PRECISION instead.** A coordinate written to four decimal places was
+  typed by hand — four decimals is ~11 m of slack on its own — and the hand-typed ones are where
+  the errors are. 40 of 401 rows carry four or fewer decimals against 361 carrying five to
+  fourteen, and on 2026-12-02 that one filter contained every outstanding coordinate defect in the
+  catalog: 10 of the 40 disagreed with OSM by more than 60 m, their median disagreement was 40 m
+  against the corrected baseline's 25 m, and **12 of the 40 matched no OSM name at all** — which
+  is exactly why they had survived. `liberty-square-market` was 139 m out, sitting 3 m from the
+  Partners statue in the castle hub, and no name-matching pass could ever have raised it because
+  OSM carries no feature of that name.
+
+  **There was a placeholder batch, and its longitude is the signature.** Casey's Corner was
+  `28.4192,-81.5812`, Columbia Harbour House `28.4191,-81.5814`, Auntie Gravity's
+  `28.4186,-81.5812`, Liberty Square Market `28.4187,-81.5812` — and `-81.5812` is the castle
+  meridian, carried by `cinderellas-royal-table`, which is physically inside the castle. Those
+  rows were never placed; they were defaulted to the middle of the park and then corrected one
+  pass at a time. **When several rows share a coordinate to three decimals, they share an origin,
+  not a location** — find the rest of the batch rather than fixing the one that got reported.
+
+- **"Closer to its resort's centre" is the wrong test for a detached venue, and it protected
+  four wrong pins for ten days.** Four rows were cleared as better than OSM's on that basis and
+  written into `docs/coordinate-worklist.md` as do-not-touch. **All four were wrong.** Geyser
+  Point Bar & Grill is an open-air pavilion out on Bay Lake, Cove Bar is the Contemporary's Bay
+  Cove pool bar, and Maji Pool Bar is at Samawati Springs — all three had been pinned on the
+  resort's main building, which is why they scored well, and OSM's "disagreement" of 190, 217 and
+  204 m was OSM being right. Re-reading moved them 148 m, 194 m and (still outstanding) ~170 m,
+  and took OSM's disagreement to 16 m and 17 m.
+
+  **Roaring Fork is the instructive one, because it was cleared twice.** The anchor test passed it
+  at 26 m, and then a second review passed it again on the grounds that it sat 16 m from
+  Whispering Canyon Cafe and was therefore plainly in the lodge. It is on the lodge's LOWER level;
+  re-reading moved it 97 m and took OSM's disagreement from 84 m to 22 m, landing it 12 m from the
+  guest laundry on that same floor. **Same building is not same spot, and a building has floors** —
+  a sibling-proximity check is the anchor test at a smaller scale and fails the same way.
+
+  **A pool bar, a lakeside pavilion or a marina counter is SUPPOSED to be far from the building.**
+  Proximity to a resort anchor is evidence for a lobby venue and evidence of nothing for an
+  outdoor one, so the metric scored highest exactly where it was least applicable.
+
+  Two rules come out of it. **Write down which property a clearance rests on**, so it can be
+  reopened when the property turns out not to hold — the table said "ours is closer to the anchor"
+  and not "we assume venues sit near their anchor", which is what hid the flaw. And **a
+  do-not-touch list is a liability as well as an asset**: it stopped three correct flags twice.
+  When one entry on such a list is disproved, re-derive the rest rather than striking one line.
+
 - **A check that compares venues to other venues goes blind when a group is wrong together.**
   `2d9ae30` measured each venue against the median of its own land and reported nothing, while six
   Magic Kingdom rows were 102 to 176 m out: a venue 130 m off inside a land 150 m across cannot

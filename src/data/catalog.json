@@ -1,6 +1,6 @@
 {
-  "version": "03284fefd7c0",
-  "generated_at": "2026-12-02T06:34:17.909Z",
+  "version": "68fc8ede78c2",
+  "generated_at": "2026-12-03T04:04:49.752Z",
   "destinations": [
     {
       "id": "wdw",
@@ -867,8 +867,8 @@
       "is_character_breakfast_dining": false,
       "is_signature": false,
       "status": "open",
-      "lat": 28.3663,
-      "lng": -81.5562,
+      "lat": 28.36744354813301,
+      "lng": -81.5558569447289,
       "description": "Sophisticated, magician-themed cocktail lounge that transports guests back to a golden age of magic through vintage props, changing illusionist posters, and creatively themed \"enchanted\" libations.",
       "tags": [],
       "keywords": [
@@ -2678,8 +2678,8 @@
       "is_character_breakfast_dining": false,
       "is_signature": true,
       "status": "open",
-      "lat": 28.4153,
-      "lng": -81.5743,
+      "lat": 28.415008046468355,
+      "lng": -81.57451110239961,
       "description": "Premier rooftop restaurant offering seafood and steak with panoramic views of the Magic Kingdom fireworks.",
       "tags": [
         "dinner",
@@ -2964,8 +2964,8 @@
       "is_character_breakfast_dining": false,
       "is_signature": false,
       "status": "open",
-      "lat": 28.3673,
-      "lng": -81.5545,
+      "lat": 28.366719190268512,
+      "lng": -81.55606437356477,
       "description": "Coffee shop located right off the BoardWalk Inn lobby, serving artisan Joffrey's coffee, specialty teas, and fresh pastries for a grab-and-go morning pick-me-up.",
       "tags": [
         "breakfast"
@@ -3082,8 +3082,8 @@
       "is_character_breakfast_dining": false,
       "is_signature": false,
       "status": "open",
-      "lat": 28.41548467,
-      "lng": -81.57429844,
+      "lat": 28.415008046468355,
+      "lng": -81.57451110239961,
       "description": "An evening cocktail reception on the top floor of Disney's Contemporary Resort, serving sushi, small plates from the California Grill kitchen, desserts, and an open bar for guests 21 and over. The lights dim for the Magic Kingdom fireworks viewed from the observation deck, with a dessert and coffee course afterward.",
       "tags": [
         "fireworks"
@@ -4269,8 +4269,8 @@
       "is_character_breakfast_dining": false,
       "is_signature": false,
       "status": "open",
-      "lat": 28.4155,
-      "lng": -81.5745,
+      "lat": 28.416316071326893,
+      "lng": -81.57274966007213,
       "description": "Private poolside spot that serves alcoholic drinks and casual bites.",
       "tags": [],
       "keywords": [
@@ -6295,8 +6295,8 @@
       "is_character_breakfast_dining": false,
       "is_signature": false,
       "status": "open",
-      "lat": 28.4094,
-      "lng": -81.5726,
+      "lat": 28.40961729476559,
+      "lng": -81.57110208890822,
       "description": "Relaxed, open-air waterfront restaurant offering scenic views of Bay Lake whlie serving burgers, sandwiches, salads, and cocktails.",
       "tags": [
         "lunch",
@@ -7136,8 +7136,8 @@
       "is_character_breakfast_dining": false,
       "is_signature": false,
       "status": "open",
-      "lat": 28.3663,
-      "lng": -81.5563,
+      "lat": 28.367595147809787,
+      "lng": -81.55780847356466,
       "description": "Vintage, seaside-theater-themed venue that features family-friendly games and trivia by day and transforms into a lively, 21+ live music lounge with light bites and craft cocktails by night.",
       "tags": [
         "dinner"
@@ -7844,8 +7844,8 @@
       "is_character_breakfast_dining": false,
       "is_signature": false,
       "status": "open",
-      "lat": 28.3698,
-      "lng": -81.5463,
+      "lat": 28.37006276196081,
+      "lng": -81.54694900240078,
       "description": "Charming walk-up kiosk ithe prepares refreshing bubble teas, specialty cocktails, and light Chinese snacks.",
       "tags": [
         "world-showcase-bar",
@@ -9177,8 +9177,8 @@
       "is_character_breakfast_dining": false,
       "is_signature": false,
       "status": "open",
-      "lat": 28.4187,
-      "lng": -81.5812,
+      "lat": 28.419713228797907,
+      "lng": -81.58253217356406,
       "description": "Open-air kiosk that offers grab-and-go snacks, fresh fruit, drinks, and classic park treats like hot dogs and turkey legs.",
       "tags": [],
       "keywords": [
@@ -9677,8 +9677,8 @@
       "is_character_breakfast_dining": false,
       "is_signature": false,
       "status": "open",
-      "lat": 28.35438222,
-      "lng": -81.605477,
+      "lat": 28.35551938858921,
+      "lng": -81.60660464608526,
       "description": "A secluded, open-air African retreat that serves refreshing specialty cocktails and unique African-inspired snacks right next to the savanna.",
       "tags": [],
       "keywords": [
@@ -9882,8 +9882,8 @@
       "is_character_breakfast_dining": false,
       "is_signature": false,
       "status": "seasonal",
-      "lat": 28.3713,
-      "lng": -81.5501,
+      "lat": 28.37387331430342,
+      "lng": -81.54992823123659,
       "description": "Kiosk in CommuniCore Hall that serves a rotating, year-round menu of the most popular dishes from Disney World's various seasonal festivals.",
       "tags": [],
       "keywords": [
@@ -12310,8 +12310,8 @@
       "is_character_breakfast_dining": false,
       "is_signature": false,
       "status": "open",
-      "lat": 28.4090888,
-      "lng": -81.5730225,
+      "lat": 28.40984645750703,
+      "lng": -81.5725340024001,
       "description": "Rustic, counter-service eatery that serves up American comfort food, house-smoked barbecue, and specialty bakery treats in a cozy, Pacific Northwest-inspired setting.",
       "tags": [
         "breakfast",
@@ -13492,8 +13492,8 @@
       "is_character_breakfast_dining": false,
       "is_signature": false,
       "status": "open",
-      "lat": 28.4191,
-      "lng": -81.5815,
+      "lat": 28.419479801011462,
+      "lng": -81.58198067356365,
       "description": "Quaint kiosk famous for its dessert waffles, funnel cakes, and coffee.",
       "tags": [],
       "keywords": [
@@ -15219,8 +15219,8 @@
       "is_character_breakfast_dining": false,
       "is_signature": true,
       "status": "seasonal",
-      "lat": 28.415948,
-      "lng": -81.5742,
+      "lat": 28.415008046468355,
+      "lng": -81.57451110239961,
       "description": "An exclusive, upscale holiday dining event held at California Grill on the 15th floor of Disney's Contemporary Resort",
       "tags": [
         "signature"
