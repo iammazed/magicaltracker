@@ -2487,6 +2487,91 @@ lookup keyed on `DayKind` cannot miss one.
 
 All four are JS-only except the migration, so they reach an installed build over the air.
 
+## There are no in-app directions, and that was decided rather than skipped
+
+Asked for on 2026-12-05: "when you click these it opens a separate app" — and "since the user
+will show on the map in our app, why can't we provide directions?"
+
+**Half the premise was already wrong, which is itself a finding.** `Show on map` has never left
+the app; it pushes `/show-on-map`. Only `Directions ↗` hands off, and the arrow is the only thing
+distinguishing two buttons that look identical. If the arrow is not enough signal, that is the
+thing to fix — not the routing.
+
+### Why not, in the order the reasons bite
+
+- **`react-native-maps` 1.27.2 has no routing.** Read its `src/index.ts`: `Polyline`, `Polygon`,
+  `Circle`, `Geojson`, `UrlTile`, `Heatmap` — geometry you supply. There is no `MKDirections`
+  binding in the package, and grepping the iOS sources finds the word only in an unrelated
+  callout header. It renders maps; it does not plan paths. **Do not go looking for a prop.**
+- **Every route to real directions costs a binary or a bill.** The MKDirections wrappers
+  (`react-native-ios-directions`, `react-native-apple-mapkit-directions`) are native modules, so
+  a fingerprint change and a fortnight of TestFlight — to ship a route line, from iOS-only
+  packages whose maintenance could not be confirmed. The JS-only option is
+  `react-native-maps-directions`, which is the Google Directions API: a billed key embedded in a
+  shipped app, charged per request, and a polyline rather than guidance. OSM-backed routing is
+  the cheap good one and **is already ruled out here** — ODbL share-alike into a paid app,
+  detector only.
+- **And the route would be worst exactly where the catalog is densest.** There are no public
+  roads inside a park, general routing engines carry almost no pedestrian network on private
+  land, and the way people actually move is the monorail, the Skyliner, the boats and the buses —
+  which no routing engine models and Disney's own My Disney Experience does. There are
+  anecdotal reports of Google routing guests through a service entrance and a restricted bus
+  gate; weak sources, and nothing found establishes either Google or Apple as reliable for
+  in-park walking. Paying a bill or a build to ship a worse answer than the button it replaces is
+  the compromise-that-reads-as-a-bug failure this file has recorded twice already.
+
+### What shipped instead: "Where am I?"
+
+A header action on `show-on-map`. It takes one foreground reading, draws the system position dot,
+and the selected place's card gains a line in the accent: **`450 ft northeast`**, or
+`You are here` inside `HERE_RADIUS_M`. `bearingBetween`, `compassPoint` and `formatHeading` are in
+`cluster.ts` beside `metresBetween`, pure and verified headlessly against real coordinates —
+the Polynesian reads 1.0 mi north to the castle and the castle 195° back, reciprocals within
+0.2°, the Contemporary southeast of the castle, Disney Springs east of EPCOT.
+
+**It follows the SELECTION, not the focused place**, so tapping a neighbour re-answers the
+question for that one. That is the whole reason this screen plots the catalog instead of one pin.
+
+**Eight compass points, offset by 22.5 degrees.** Sixteen implies a precision a Balanced-accuracy
+reading does not have; four makes half the property "east". The offset is what makes north a
+sector rather than a boundary — flooring the raw bearing would call 350° "northwest" and 10°
+"north", two directions a person would both call north. The bearing is true north, not magnetic;
+Florida's ~7° declination can move the word one sector near a boundary, which is fine for a word
+read alongside a map and would NOT be fine for an arrow somebody holds up and follows. That would
+need the device heading.
+
+**A straight line was deliberately not drawn.** A polyline from the Polynesian to Magic Kingdom
+crosses Seven Seas Lagoon and reads as "walk this way". The distance and the compass point say
+the same true thing without implying a path, and the aerial layer already shows where the water
+and the walkways are — more than Apple Maps will tell you inside the berm.
+
+**`showsUserLocation` is gated on the grant, never on intent.** Setting it asks for location the
+moment the map mounts, so passing it from the tab maps would make opening Dining prompt for a
+permission nobody asked about — the opposite of this file's rule that location is requested at the
+point of use. The prompt comes from the button, so it arrives with a reason attached. A denial is
+final (iOS will not re-prompt), so it names the Settings path rather than leaving a button that
+silently does nothing.
+
+### `useNearby` had one flag doing two jobs, and that was a latent bug
+
+`enabled` meant both "we have a reading" and "sort the dining list nearest-first". The sort is
+premium; a position is not. So the first other caller to ask for a reading would have switched the
+paid sort on for every free user, on a different screen, with nothing saying why — it just had not
+happened yet because nothing else had ever asked.
+
+It is now `located` (free, "we have a reading") and `sorting` (premium, "the user asked for
+nearest-first"), with `locate()` and `setSorting()`. The asymmetry is the point: **turning sorting
+on locates first, and locating never turns sorting on.** `sorting` also requires `coords`, so no
+reader has to write `&& coords` for itself.
+
+**This narrows the Premium line above rather than contradicting it.** "near-me" is premium and
+still is — it is the nearest-first SORT. Orientation is not that: it helps somebody find the
+place they are about to log, and data entry is never paywalled here. Decided 2026-12-05.
+
+A reading lives in memory for the session only — never SQLite, never synced, dropped when the app
+is killed — which is why turning the sort off does not forget it. `forget()` exists for the case
+where somebody wants it gone.
+
 ## Settings is a grouped list, and it was the same complaint
 
 Reported on 2026-12-01 — "a lot there ... overwhelming and hard to find exactly what you are

@@ -281,19 +281,23 @@ export default function CatalogScreen() {
   // inside `useFilteredVenues` keeps filtering and ordering separate, and the
   // map reads the same array so both views agree.
   const nearby = useNearby();
+  // `sorting`, not `located`. Another screen can hold a position for
+  // orientation without this list silently reordering itself — which is what
+  // the single `enabled` flag used to do, and it would have handed the premium
+  // sort to every free user who tapped "Where am I?" on a map.
   const filtered = useMemo(
-    () => (nearby.enabled && nearby.coords ? sortByDistance(matched, nearby.coords) : matched),
-    [matched, nearby.enabled, nearby.coords],
+    () => (nearby.sorting && nearby.coords ? sortByDistance(matched, nearby.coords) : matched),
+    [matched, nearby.sorting, nearby.coords],
   );
 
   const distanceFor = useMemo(() => {
     const from = nearby.coords;
-    if (!nearby.enabled || !from) return undefined;
+    if (!nearby.sorting || !from) return undefined;
     return (v: { lat: number | null; lng: number | null }) =>
       v.lat == null || v.lng == null
         ? undefined
         : formatDistance(metresBetween(from, { latitude: v.lat, longitude: v.lng }));
-  }, [nearby.enabled, nearby.coords]);
+  }, [nearby.sorting, nearby.coords]);
 
   const visitedIds = useMemo(() => new Set(byVenue.keys()), [byVenue]);
 

@@ -277,6 +277,85 @@ export function formatDistance(metres: number): string {
   return `${(metres / 1609.344).toFixed(1)} mi`;
 }
 
+/**
+ * Initial bearing from `from` to `to`, in degrees clockwise from true north.
+ *
+ * The forward azimuth, not the angle of a line drawn on the map. Over four
+ * miles the difference is far below the resolution of the word this feeds
+ * ("northeast"), but the formula is the same length either way and this one is
+ * correct at any scale.
+ *
+ * TRUE north, not magnetic. Florida's declination is about 7 degrees west,
+ * which is a quarter of a 45-degree compass sector — so it can shift the word
+ * by one sector near a boundary. That is acceptable here because the number is
+ * never shown and the word is read alongside the map; it would NOT be
+ * acceptable for an arrow the user holds up and follows, which would need the
+ * device heading rather than this.
+ */
+export function bearingBetween(from: Coords, to: Coords): number {
+  const lat1 = toRad(from.latitude);
+  const lat2 = toRad(to.latitude);
+  const dLng = toRad(to.longitude - from.longitude);
+  const y = Math.sin(dLng) * Math.cos(lat2);
+  const x =
+    Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+  // atan2 returns -180..180; the modulo brings it to 0..360 in one step and
+  // handles the negative half without a branch.
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+const POINTS = [
+  'north',
+  'northeast',
+  'east',
+  'southeast',
+  'south',
+  'southwest',
+  'west',
+  'northwest',
+] as const;
+
+/**
+ * `'northeast'` — eight points, which is as precise as the words deserve.
+ *
+ * Sixteen points means "north-northeast", which nobody uses to orient
+ * themselves and which implies a precision a Balanced-accuracy GPS reading
+ * does not have. Four is too coarse: half the property is "east" of the Magic
+ * Kingdom resorts.
+ *
+ * The 22.5-degree offset is what makes north a SECTOR rather than a boundary.
+ * Flooring the raw bearing would put 350 degrees in the last bucket and 10
+ * degrees in the first, so two directions a person would both call north
+ * would come out as "northwest" and "north".
+ */
+export function compassPoint(bearing: number): string {
+  const sector = Math.floor((((bearing % 360) + 360 + 22.5) % 360) / 45);
+  return POINTS[sector % 8];
+}
+
+/**
+ * How close is close enough that a direction is noise.
+ *
+ * `Accuracy.Balanced` is tens of metres, so inside that radius the bearing is
+ * mostly reporting the error in the reading — and "90 ft southwest" while
+ * standing at the door is worse than useless, because it sends somebody
+ * looking. 40 m is about the footprint of a restaurant plus its queue.
+ */
+export const HERE_RADIUS_M = 40;
+
+/**
+ * "450 ft northeast" / "You are here".
+ *
+ * One function because the distance and the direction are read as one phrase
+ * and the near case has to suppress BOTH — a caller that formatted them
+ * separately would have to know about `HERE_RADIUS_M` to do that.
+ */
+export function formatHeading(from: Coords, to: Coords): string {
+  const metres = metresBetween(from, to);
+  if (metres <= HERE_RADIUS_M) return 'You are here';
+  return `${formatDistance(metres)} ${compassPoint(bearingBetween(from, to))}`;
+}
+
 /** Sorts a copy by distance from `from`, with un-placed items last. */
 export function sortByDistance<T extends Positioned>(items: T[], from: Coords): T[] {
   return [...items].sort((a, b) => {

@@ -14,10 +14,12 @@ import { useBottomInset } from '@/hooks/use-bottom-inset';
 import { useTheme } from '@/hooks/use-theme';
 import {
   clusterPins,
+  formatHeading,
   regionAround,
   regionFor,
   WDW_REGION,
   zoomInto,
+  type Coords,
   type Viewport,
 } from '@/lib/cluster';
 import { tapPicked } from '@/lib/haptics';
@@ -295,6 +297,8 @@ export function CatalogMap({
   onOpen,
   focusId,
   frameKey,
+  showsUser,
+  userAt,
 }: {
   places: MapPlace[];
   /** Ids the user has logged — visited venues, or resorts stayed at. */
@@ -321,6 +325,27 @@ export function CatalogMap({
    * wants: it opens framed on one place and should stay there.
    */
   frameKey?: string;
+  /**
+   * Draws the system's own blue position dot.
+   *
+   * **Only pass true once permission has already been granted.** Setting
+   * `showsUserLocation` on an iOS map asks for location the moment the map
+   * mounts, which would make opening the Dining map prompt for a permission
+   * nobody asked about — the opposite of this app's rule that location is
+   * requested at the point of use. The caller owns that prompt; this prop only
+   * draws the result.
+   */
+  showsUser?: boolean;
+  /**
+   * Where the user is, for the card's "450 ft northeast" line.
+   *
+   * Separate from `showsUser` because they come from different places: the dot
+   * is drawn natively from the system's own continuous fix, and this is the
+   * single reading our own code took. Passing one without the other is a
+   * legitimate state rather than a mistake — permission granted but no reading
+   * yet is exactly the first second after somebody taps the button.
+   */
+  userAt?: Coords | null;
 }) {
   const theme = useTheme();
   const bottomInset = useBottomInset();
@@ -534,6 +559,13 @@ export function CatalogMap({
     [places, selectedId],
   );
 
+  /** Null unless the user has asked where they are AND the selected place has
+   *  a coordinate to measure to. */
+  const heading = useMemo(() => {
+    if (!userAt || !selected || selected.lat == null || selected.lng == null) return null;
+    return formatHeading(userAt, { latitude: selected.lat, longitude: selected.lng });
+  }, [userAt, selected]);
+
   const zoom = useCallback(
     (lat: number, lng: number) => {
       mapRef.current?.animateToRegion(zoomInto(viewport, lat, lng), 280);
@@ -658,6 +690,8 @@ export function CatalogMap({
         // See POI_FILTER.
         pointsOfInterestFilter={poiFilter}
         showsPointsOfInterests={showPoi}
+        // See the prop's own note: true only once the caller has the grant.
+        showsUserLocation={!!showsUser}
         showsCompass={false}
         toolbarEnabled={false}
       >
@@ -886,6 +920,18 @@ export function CatalogMap({
                 .filter(Boolean)
                 .join('  ·  ')}
             </ThemedText>
+            {/* Its own line in the accent rather than a third item on the
+                faint line above, because when somebody has asked where they
+                are this IS the answer and that line is already truncating at
+                one line. It follows the SELECTION, not the focused place, so
+                tapping a neighbour re-answers the question for that one —
+                which is the whole reason this map plots the catalog instead
+                of a single pin. */}
+            {heading ? (
+              <ThemedText type="small" style={{ color: theme.accentText }}>
+                {heading}
+              </ThemedText>
+            ) : null}
           </View>
           <ThemedText type="small" style={{ color: theme.accentText }}>
             Open

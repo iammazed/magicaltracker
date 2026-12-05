@@ -1,11 +1,12 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo } from 'react';
-import { ActivityIndicator, StyleSheet } from 'react-native';
+import { useCallback, useMemo } from 'react';
+import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet } from 'react-native';
 
 import { CatalogMap } from '@/components/catalog-map';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useNearby } from '@/hooks/use-nearby';
 import { useResorts } from '@/hooks/use-resorts';
 import { useTheme } from '@/hooks/use-theme';
 import { useAreas, useVenues } from '@/hooks/use-venues';
@@ -33,6 +34,40 @@ import { resortPlaces, venuePlaces } from '@/lib/map-places';
  * It is NOT the Dining or Resorts tab with a pin pre-selected. Jumping the
  * user into a tab rewrites which tab they were on, and the back gesture then
  * returns to that tab's list rather than to the restaurant they came from.
+ *
+ * ## "Where am I?" is as close to directions as this app should get
+ *
+ * Asked for as in-app directions, so that nobody has to swivel out to Apple
+ * Maps. The honest answer is that the app cannot route and should not pretend
+ * to, and the reasons are worth keeping because they will come up again:
+ *
+ * - **`react-native-maps` has no routing.** It draws `Polyline`, `Polygon`,
+ *   `Circle` and `Geojson` — geometry you supply. There is no `MKDirections`
+ *   binding anywhere in the package.
+ * - **Every way to get one costs a binary or a bill.** The MKDirections
+ *   wrappers are native modules, so a fingerprint change and a fortnight of
+ *   TestFlight to ship a route line. The JS-only option is the Google
+ *   Directions API: a billed key embedded in a shipped app, charged per
+ *   request. OSM-backed routing is the cheap good one and is already ruled out
+ *   here — ODbL share-alike into a paid app, detector only.
+ * - **And the route would be wrong where it matters most.** There are no
+ *   public roads inside a park, general routing engines have almost no
+ *   pedestrian network on private land, and the way people actually move
+ *   around is the monorail, the Skyliner, the boats and the buses — which no
+ *   routing engine models and Disney's own app does. Paying for a worse answer
+ *   than the button it replaces is the "compromise that reads as a bug" this
+ *   codebase keeps running into.
+ *
+ * **A straight line was deliberately NOT drawn, for the same reason.** A
+ * polyline from the Polynesian to Magic Kingdom crosses Seven Seas Lagoon and
+ * reads as "walk this way". The distance and the compass point say the same
+ * true thing without implying a path, and the aerial layer underneath already
+ * shows where the water and the walkways are — which is more than Apple Maps
+ * will tell you inside the berm.
+ *
+ * So the control answers the question somebody standing in a park actually
+ * has: which way, and how far. `Directions ↗` stays on the detail screen for
+ * the case it is genuinely good at, which is driving to the property.
  */
 
 export default function ShowOnMapScreen() {
@@ -45,6 +80,34 @@ export default function ShowOnMapScreen() {
   const resorts = useResorts();
   const { data: areas } = useAreas();
   const { byVenue, byResort } = useVisits();
+  /**
+   * Free, and that is a decision rather than an oversight.
+   *
+   * `useNearby` also backs the premium nearest-first sort, which is why it
+   * exposes `located` and `sorting` separately — this screen calls `locate()`
+   * and never touches `sorting`, so asking where you are cannot switch a
+   * paid-for sort on over on the Dining tab. Orientation helps somebody find
+   * the place they are about to log, and data entry is never paywalled here.
+   */
+  const nearby = useNearby();
+
+  const locate = useCallback(() => {
+    void (async () => {
+      const ok = await nearby.locate();
+      if (ok) return;
+      // iOS will not show the system prompt a second time, so a denial is
+      // final and a button that silently does nothing reads as broken. The
+      // alert names the only place it can actually be changed.
+      Alert.alert(
+        'Location is off',
+        'MagicalTracker needs location to show where you are on the map. You can turn it on in Settings.',
+        [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Open Settings', onPress: () => void Linking.openSettings() },
+        ],
+      );
+    })();
+  }, [nearby]);
 
   const areaName = useMemo(
     () => Object.fromEntries(areas.map((a) => [a.id, a.name])),
@@ -97,12 +160,52 @@ export default function ShowOnMapScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <Stack.Screen options={{ title: here.name }} />
+      <Stack.Screen
+        options={{
+          title: here.name,
+          /**
+           * In the header rather than on the map.
+           *
+           * The map's own chrome is one centred column for a reason recorded
+           * in `catalog-map.tsx` — two overlays whose widths depend on their
+           * text collide on a phone — and the bottom of the map is where the
+           * selected place's card sits, which on this screen is up from the
+           * first frame. The header is empty, always visible, and is where a
+           * screen-level action belongs.
+           */
+          headerRight: () => (
+            <Pressable
+              onPress={nearby.located ? () => void nearby.refresh() : locate}
+              disabled={nearby.status === 'asking'}
+              accessibilityRole="button"
+              accessibilityLabel={
+                nearby.located
+                  ? 'Update where you are'
+                  : 'Show where you are on the map'
+              }
+              hitSlop={8}
+            >
+              <ThemedText type="small" style={{ color: theme.accentText }}>
+                {nearby.status === 'asking'
+                  ? 'Locating…'
+                  : nearby.located
+                    ? 'Update'
+                    : 'Where am I?'}
+              </ThemedText>
+            </Pressable>
+          ),
+        }}
+      />
       <CatalogMap
         places={places}
         doneIds={doneIds}
         doneLabel={resort ? 'stayed at' : 'visited'}
         focusId={id}
+        // Gated on the grant we already hold, never on intent: passing true
+        // before permission makes the MAP ask, and the prompt has to come from
+        // the button above so it arrives with a reason attached.
+        showsUser={nearby.located}
+        userAt={nearby.coords}
         // Opening the place you arrived from goes BACK, rather than pushing a
         // second copy of the screen that is already underneath this one.
         // Tapping a neighbour pushes, which is what makes the map a way to

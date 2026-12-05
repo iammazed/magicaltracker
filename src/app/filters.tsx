@@ -212,15 +212,12 @@ export default function FiltersScreen() {
                   ? 'Location permission is off — allow it in Settings'
                   : nearby.status === 'unavailable'
                     ? 'Location services are unavailable'
-                    : nearby.enabled
+                    : nearby.sorting
                       ? 'Using your current position'
                       : 'Uses your location once, only while the app is open'
               }
-              value={nearby.enabled}
-              onToggle={() => {
-                if (nearby.enabled) nearby.disable();
-                else void nearby.enable();
-              }}
+              value={nearby.sorting}
+              onToggle={() => void nearby.setSorting(!nearby.sorting)}
             />
           ) : (
             <PremiumTeaser feature="nearby" />
