@@ -22,6 +22,7 @@ import { useVenueVisits } from '@/hooks/use-visits';
 import { formatDate } from '@/lib/calendar';
 import { jsonList } from '@/lib/local-db';
 import { formatArray, formatCuisine, formatSubArea, titleCase } from '@/lib/labels';
+import { characterLabel } from '@/lib/meals';
 
 /** SF Symbol on iOS, Material name elsewhere. */
 const g = (ios: string, md: string): SymbolViewProps['name'] =>
@@ -66,8 +67,16 @@ export default function VenueDetailScreen() {
   const tone = theme[AreaTone[venue.area_id] ?? 'brandTeal'];
   const price = '$'.repeat(Math.max(1, Math.min(4, venue.price_tier)));
   const service = venue.service_type.map((s) => SERVICE_LABEL[s] ?? s).join(', ');
-  const character =
-    venue.is_character_breakfast_dining || venue.is_character_dinner_dining;
+  /**
+   * Which MEALS, not just "yes".
+   *
+   * This screen has said "Character dining" since it shipped, which is true
+   * of 'Ohana at nine in the morning and false of it at seven at night — and
+   * the catalog has held the two flags separately all along. The badge is the
+   * one place with room to spell it out, and it is where somebody goes to
+   * find out before booking.
+   */
+  const character = characterLabel(venue);
 
   /** The app's own map, where the pins know what you have already done and
    *  what else is in walking distance. See `show-on-map`. */
@@ -131,7 +140,7 @@ export default function VenueDetailScreen() {
 
             <View style={styles.badges}>
               {venue.is_signature ? <Badge label="Signature" tone="gold" /> : null}
-              {character ? <Badge label="Character dining" tone="gold" /> : null}
+              {character ? <Badge label={character} tone="gold" /> : null}
               {venue.reservations_recommended ? (
                 <Badge label="Reservations recommended" tone="accent" />
               ) : null}

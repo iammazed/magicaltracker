@@ -83,8 +83,13 @@ export default function FiltersScreen() {
       if (skip !== 'priceTiers' && filters.priceTiers.length) {
         if (!filters.priceTiers.includes(v.price_tier)) return false;
       }
-      if (skip !== 'reservationsOnly' && filters.reservationsOnly) {
-        if (!v.reservations_recommended) return false;
+      if (skip !== 'reservations' && filters.reservations) {
+        if (filters.reservations === 'recommended' && !v.reservations_recommended) {
+          return false;
+        }
+        if (filters.reservations === 'walk-up' && v.reservations_recommended) {
+          return false;
+        }
       }
       if (skip !== 'characterOnly' && filters.characterOnly) {
         if (!v.is_character_dinner_dining && !v.is_character_breakfast_dining) {
@@ -109,7 +114,10 @@ export default function FiltersScreen() {
       price: (tier: number) =>
         base.filter((v) => v.price_tier === tier && matches(v, 'priceTiers')).length,
       reservations: base.filter(
-        (v) => v.reservations_recommended && matches(v, 'reservationsOnly'),
+        (v) => v.reservations_recommended && matches(v, 'reservations'),
+      ).length,
+      walkUp: base.filter(
+        (v) => !v.reservations_recommended && matches(v, 'reservations'),
       ).length,
       character: base.filter(
         (v) =>
@@ -219,13 +227,39 @@ export default function FiltersScreen() {
           )}
         </Section>
 
-        <Section title="Only show">
+        {/* Its own section rather than two more rows under "Only show",
+            because these two are one question with two answers and the
+            heading is what says so. Picking either un-picks the other, which
+            the single stored value makes structural: there is no state in
+            which both are on, so nothing has to guard against it.
+
+            "No reservations needed" is the half that was missing, and it is
+            the one you want in the park rather than at home — booking sixty
+            days out is a planning question, and "where can I just turn up" is
+            a one-o'clock question. */}
+        <Section title="Reservations">
           <Toggle
             label="Reservations recommended"
             sub={`${count.reservations} places`}
-            value={filters.reservationsOnly}
-            onToggle={() => set('reservationsOnly', !filters.reservationsOnly)}
+            value={filters.reservations === 'recommended'}
+            onToggle={() =>
+              set(
+                'reservations',
+                filters.reservations === 'recommended' ? null : 'recommended',
+              )
+            }
           />
+          <Toggle
+            label="No reservations needed"
+            sub={`${count.walkUp} places`}
+            value={filters.reservations === 'walk-up'}
+            onToggle={() =>
+              set('reservations', filters.reservations === 'walk-up' ? null : 'walk-up')
+            }
+          />
+        </Section>
+
+        <Section title="Only show">
           <Toggle
             label="Character dining"
             sub={`${count.character} places`}

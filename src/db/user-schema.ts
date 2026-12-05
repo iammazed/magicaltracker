@@ -300,9 +300,21 @@ export const tripDays = pgTable(
     areaId: text('area_id').references(() => areas.id, { onDelete: 'restrict' }),
 
     /**
-     * Set only when the day is deliberately NOT a park day: `rest` or
-     * `resort`. Null means the day is a park day (`area_id` says which) or
+     * Set only when the day is deliberately NOT a park day: `rest`, `resort`
+     * or `travel`. Null means the day is a park day (`area_id` says which) or
      * nothing has been decided yet.
+     *
+     * `travel` is the arrival and departure day — the one every trip has at
+     * least one of and usually two, and the one the planner had no word for.
+     * It reads back as usefully as a resort day does and differently from it:
+     * a flight lands at four, so the suggestion is somewhere near the hotel
+     * for a late dinner rather than a full day's worth of options.
+     *
+     * **Adding a value here means a migration, and the failure is silent.**
+     * `pull()` and `push()` copy this column straight across, so a value the
+     * CHECK does not know is rejected by Postgres while the day sits on the
+     * device looking saved. The value must be live in the database before the
+     * JS that can write it ships.
      *
      * A separate column rather than sentinel rows in `areas`, because
      * `area_id` is a real foreign key into the catalog and "resting" is not a
@@ -334,7 +346,10 @@ export const tripDays = pgTable(
      *  user POST straight at the table. A column whose legal values live
      *  only in TypeScript is a column the database will happily fill with
      *  anything. */
-    check('trip_days_kind_known', sql`${t.kind} is null or ${t.kind} in ('rest', 'resort')`),
+    check(
+      'trip_days_kind_known',
+      sql`${t.kind} is null or ${t.kind} in ('rest', 'resort', 'travel')`,
+    ),
     /** A rest day is not in a park, so the two cannot both be set. Without
      *  this, a row could claim EPCOT and a rest day at once and every reader
      *  would have to pick a winner. */

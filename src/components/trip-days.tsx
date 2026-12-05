@@ -11,6 +11,7 @@ import { useAreas, useVenues } from '@/hooks/use-venues';
 import { TimeField } from '@/components/time-field';
 import { datesBetween } from '@/lib/calendar';
 import { isValidTime } from '@/lib/clock';
+import { characterDiningAt, characterLabel, mealAt } from '@/lib/meals';
 import type { DayKind, Trip, TripPlan } from '@/lib/local-db';
 
 /**
@@ -24,7 +25,7 @@ import type { DayKind, Trip, TripPlan } from '@/lib/local-db';
  * cannot feed the passport.
  *
  * Most days are a park, but not all of them are, so a day is either an area
- * or one of the `DAY_KINDS` — rest or resort. Those are a column of their
+ * or one of the `DAY_KINDS` — rest, resort or travel. Those are a column of their
  * own rather than entries in the area list, because `area_id` is a foreign
  * key into the catalog and resting is not a place: a sentinel area would
  * show up in every area filter, map and venue count in the app.
@@ -63,9 +64,22 @@ type ThemeToken = keyof ReturnType<typeof useTheme>;
  * Resort first: it is a plan, and a plan the app can act on. A rest day is
  * the absence of one, and belongs last for the same reason "Not decided"
  * belongs first — it is what you pick when there is nothing to pick.
+ *
+ * **Travel day sits between them**, and it is the one every trip has. Day one
+ * is a flight or a drive and so is the last day, and neither is a park day, a
+ * resort day or a rest day — so until now the two days every single trip
+ * contains were the two the picker had no word for, and they ended up marked
+ * "Not decided" or wrongly as a resort day. It is a plan rather than an
+ * absence, which is why it is above Rest, and it reads back differently from
+ * a resort day: landing at four in the afternoon is one evening meal near the
+ * hotel, not a day's worth of choices.
+ *
+ * `brandViolet` because it is the one ramp stop no park or resort tier claims
+ * on a trip screen, so a travel day's bar cannot be mistaken for a park's.
  */
 const KINDS: { kind: DayKind; label: string; tone: ThemeToken }[] = [
   { kind: 'resort', label: 'Resort day', tone: 'gold' },
+  { kind: 'travel', label: 'Travel day', tone: 'brandViolet' },
   { kind: 'rest', label: 'Rest day', tone: 'textFaint' },
 ];
 
@@ -109,10 +123,15 @@ export function TripDays({ trip }: { trip: Trip }) {
   // Every area, not just the offerable ones: a day stored against a resort
   // area before they were withdrawn still has to render with its name.
   const areaName = new Map(areas.map((a) => [a.id, a.name]));
-  const venueName = useMemo(
-    () => new Map(venues.map((v) => [v.id, v.name])),
+  /**
+   * The whole row rather than the name alone, because the meal line now has
+   * to ask about the character-dining flags as well as print a name.
+   */
+  const venueById = useMemo(
+    () => new Map(venues.map((v) => [v.id, v])),
     [venues],
   );
+  const nameOf = (id: string) => venueById.get(id)?.name ?? id;
 
   /** Meals by day. Only the dates this trip actually covers, so moving a
    *  trip's dates returns a stranded meal to the pool rather than keeping it
@@ -204,7 +223,24 @@ export function TripDays({ trip }: { trip: Trip }) {
               </Pressable>
 
               <View style={[styles.meals, { borderTopColor: theme.borderSoft }]}>
-                {meals.map((p) => (
+                {meals.map((p) => {
+                  const venue = venueById.get(p.venue_id);
+                  /**
+                   * The characters are out for a MEAL, so the pill follows
+                   * the time on this row rather than the venue alone.
+                   *
+                   * It used to show on every character venue whatever time
+                   * was against it, which told somebody with a 7pm booking at
+                   * 'Ohana that they had a character dinner — 'Ohana's
+                   * characters are at breakfast. Gone once the time rules the
+                   * meal out; still there on an untimed row, where no meal
+                   * has been claimed yet and the honest answer is "at some
+                   * meal, yes". See `characterDiningAt` for lunch, which the
+                   * catalog has no column for.
+                   */
+                  const characters =
+                    venue && characterDiningAt(venue, mealAt(p.reservation_time));
+                  return (
                   <View key={p.id} style={styles.meal}>
                     {/* Leading the row, so the times form a column down the
                         left and the day reads as a schedule. A meal with no
@@ -226,9 +262,22 @@ export function TripDays({ trip }: { trip: Trip }) {
                       style={styles.mealMain}
                     >
                       <ThemedText type="small" numberOfLines={1}>
-                        {venueName.get(p.venue_id) ?? p.venue_id}
+                        {nameOf(p.venue_id)}
                       </ThemedText>
                     </Pressable>
+                    {characters ? (
+                      <View
+                        style={[styles.pill, { backgroundColor: theme.goldSurface }]}
+                      >
+                        <ThemedText
+                          type="small"
+                          style={[styles.pillText, { color: theme.gold }]}
+                          accessibilityLabel={characterLabel(venue) ?? undefined}
+                        >
+                          CHARACTERS
+                        </ThemedText>
+                      </View>
+                    ) : null}
                     {p.booked ? (
                       <ThemedText
                         type="small"
@@ -245,7 +294,7 @@ export function TripDays({ trip }: { trip: Trip }) {
                       onPress={() => void setPlanDay(p.id, null)}
                       accessibilityRole="button"
                       accessibilityLabel={`Take ${
-                        venueName.get(p.venue_id) ?? 'this place'
+                        nameOf(p.venue_id)
                       } off day ${i + 1}`}
                       hitSlop={8}
                     >
@@ -254,7 +303,8 @@ export function TripDays({ trip }: { trip: Trip }) {
                       </ThemedText>
                     </Pressable>
                   </View>
-                ))}
+                  );
+                })}
                 <Pressable
                   onPress={() =>
                     router.push({
@@ -608,6 +658,14 @@ const styles = StyleSheet.create({
   },
   mealMain: { flex: 1 },
   booked: { fontSize: 11 },
+  /** The same 9pt gold chip the dining list and the detail screen use, so a
+   *  character meal is marked one way wherever it appears. */
+  pill: {
+    paddingHorizontal: Spacing.one + 2,
+    paddingVertical: 1,
+    borderRadius: Radius.small,
+  },
+  pillText: { fontSize: 9, fontWeight: '700', letterSpacing: 0.6 },
   addMeal: { paddingVertical: Spacing.two },
   dayNum: { fontSize: 10, fontWeight: '700', letterSpacing: 1 },
 

@@ -1,0 +1,2 @@
+ALTER TABLE "trip_days" DROP CONSTRAINT "trip_days_kind_known";--> statement-breakpoint
+ALTER TABLE "trip_days" ADD CONSTRAINT "trip_days_kind_known" CHECK ("trip_days"."kind" is null or "trip_days"."kind" in ('rest', 'resort', 'travel'));

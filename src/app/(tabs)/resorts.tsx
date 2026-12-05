@@ -156,6 +156,11 @@ export default function ResortsScreen() {
             places={mapPlaces}
             doneIds={stayedIds}
             doneLabel="stayed at"
+            // Same as Dining: choosing a tier frames the resorts in it. Built
+            // inline rather than through `filterSignature`, which is shaped
+            // for `VenueFilters` — this screen holds two pieces of local
+            // state and nothing else.
+            frameKey={`${tier ?? 'all'}|${search.trim().toLowerCase()}`}
             onOpen={(p) => router.push({ pathname: '/resort/[id]', params: { id: p.id } })}
           />
         ) : (

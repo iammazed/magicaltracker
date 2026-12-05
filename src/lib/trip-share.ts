@@ -1,6 +1,21 @@
 import { datesBetween, formatRange, parseISO } from '@/lib/calendar';
 import { byTimeThenName, formatTime } from '@/lib/clock';
-import type { Trip, TripDay, TripPlan } from '@/lib/local-db';
+import type { DayKind, Trip, TripDay, TripPlan } from '@/lib/local-db';
+
+/**
+ * What a non-park day is called on a share.
+ *
+ * A map rather than a chain of ternaries, which is what this was: every new
+ * kind meant another nesting level, and a kind added to `DAY_KINDS` and
+ * forgotten here fell through to `null` — which both outputs print as
+ * "Nothing planned yet", quietly turning a travel day into an oversight. A
+ * lookup with an exhaustive key type cannot miss one.
+ */
+const KIND_LABEL: Record<DayKind, string> = {
+  rest: 'Rest day',
+  resort: 'Resort day',
+  travel: 'Travel day',
+};
 
 /**
  * One shape, two outputs.
@@ -30,7 +45,7 @@ export type ItineraryDay = {
   /** `SAT 14` — weekday and day of month, which is how people read a plan. */
   label: string;
   /**
-   * The park, `Rest day`, `Resort day`, or null when nothing is decided.
+   * The park, one of `KIND_LABEL`'s names, or null when nothing is decided.
    *
    * Null is a real state and is shown as such. A day with no park yet is
    * information — it is the day somebody still has to think about — and
@@ -158,11 +173,9 @@ export function buildItinerary({
     const row = days.get(date);
     const where = row?.area_id
       ? areaName(row.area_id) ?? row.area_id
-      : row?.kind === 'rest'
-        ? 'Rest day'
-        : row?.kind === 'resort'
-          ? 'Resort day'
-          : null;
+      : row?.kind
+        ? (KIND_LABEL[row.kind] ?? null)
+        : null;
     return {
       date,
       label: dayLabel(date),

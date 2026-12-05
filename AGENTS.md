@@ -2372,6 +2372,121 @@ matters: the push sends every column the local row has, so a build that knows ab
 Postgres does not will fail to sync, silently, on a tester's phone. Migration first, build
 second.
 
+## The four fixes of 2026-12-05
+
+Four reports in one message, and three of them are the same fault in different places: the app
+held a fact in the catalog and printed a coarser version of it on screen.
+
+### A changed filter moves the camera
+
+Reported as: picking EPCOT while looking at Magic Kingdom left the map where it was, so the user
+had to pinch out, find the park and pinch back in — on a question the chip had already answered.
+
+**The frame is derived from the places, not from a table of per-area regions.** `regionFor` in
+`src/lib/cluster.ts` takes the bounding box of whatever is being shown, pads it by a fifth each
+side and floors it at `MIN_CLUSTER_DELTA`. A hardcoded region per area was the obvious option and
+is worse three ways: it is a second copy of the catalog's geography to keep in step, it answers
+nothing for a filter that is not an area — "no reservations needed", a search, a price tier — and
+it would need a second table for resort tiers. Measured against the real catalog the derived
+frames are 0.43 mi across for Magic Kingdom, 0.78 for EPCOT, 0.38 for Disney Springs and 1.3–3.1
+for the resort areas, and the unfiltered frame (0.12°) is tighter and better centred than
+`WDW_REGION`'s 0.17 — so tapping "All" is an improvement rather than a round trip.
+
+**`CatalogMap` re-frames on a changed `frameKey`, never on changed `places`.** This is the whole
+guard and it matters: the component is handed a fresh `places` array when the catalog finishes
+loading out of SQLite, when a visit is logged, and on every nearest-first re-sort. Watching the
+array would yank the camera back from wherever somebody had panned — the same bug the opening
+region's `useState` initialiser already exists to prevent. The ref is seeded with the initial key,
+so the first render does not re-frame a map `initialRegion` has just framed.
+
+`filterSignature` lives beside `activeFilterCount` in `use-venues.ts` and deliberately includes
+`areaId` and `search`, which that count deliberately excludes. They answer different questions:
+one is "how many refinements do I badge", the other is "is the user looking at different places
+than a moment ago". Typing in the search box narrows the map exactly as a chip does. Keeping it
+next to the filter shape is what stops a facet being added and the map quietly not following it.
+
+`show-on-map` passes no `frameKey` at all, because it opens framed on one place and must stay
+there.
+
+### Character dining is a MEAL, and the app was printing it as an all-day fact
+
+`src/lib/meals.ts`. The catalog has carried `is_character_breakfast_dining` and
+`is_character_dinner_dining` separately since the first import, and **every screen OR'd them into
+one "Character dining" badge.** That is wrong on six of the thirteen character venues: four are
+breakfast only and two are dinner only, so the row promised characters at a meal they are not out
+for. 'Ohana read as a character dinner; its characters are at breakfast.
+
+| Where | Now reads |
+|---|---|
+| `venue/[id]` badge | `Character breakfast` / `Character dinner` / `Character breakfast and dinner` |
+| `VenueRow` badge | `CHARACTERS AM` / `CHARACTERS PM` / `CHARACTERS` |
+| A trip day's meal row | `CHARACTERS`, shown only when the row's time is a meal they are out for |
+
+The row gets `AM`/`PM` rather than the full phrase because its title line holds the name, a
+`SIGNATURE` badge and this one on **one** line with the name the only thing allowed to shrink —
+`CHARACTER BREAKFAST` at 9pt would eat about 120pt of a long restaurant name. The spelled-out
+version goes in the accessibility label, where there is no width to run out of.
+
+**The windows are 11:00 and 16:00**, drawn where a character MEAL turns over rather than where a
+restaurant changes menu, and compared as strings because a zero-padded 24-hour time sorts
+lexicographically.
+
+**Lunch is inferred, and that is the known gap.** There is no `is_character_lunch_dining` column,
+so lunch is answered `true` only when characters are out at BOTH bookends — a breakfast-only venue
+has demonstrably finished by noon and a dinner-only one has demonstrably not started, and
+characters at both ends is the only evidence in the catalog that they are there in between. It
+errs toward showing rather than hiding on purpose: a pill that appears when it should not is
+something a user can check, and one that vanishes is a character meal they never find out about.
+Closing the gap properly means a third column and **reading thirteen pages on disneyworld.com and
+typing the answers**, per the catalog's own rule — not guessing, which is what a model's instinct
+about Hollywood & Vine's seasonal character lunch would be.
+
+**One row looks wrong and was deliberately NOT changed.** `tusker-house-restaurant` is flagged
+dinner-only, yet it carries a breakfast menu URL and its own description is about meeting Mickey
+and friends in safari attire. That is a data question, and the rule is to open the page and read
+it rather than to let a model's recollection edit a row. Flagged, not touched.
+
+An untimed meal still shows the pill. No meal has been claimed yet, so "at some meal, yes" is the
+honest answer — and most meals are untimed.
+
+### "No reservations needed" is one value, not a second boolean
+
+The sheet had "Reservations recommended" and no way to ask the opposite, which is the more useful
+question in the park: booking sixty days out is a planning question and "where can I just turn up"
+is a one-o'clock question.
+
+`VenueFilters.reservationsOnly` is therefore gone and `reservations: 'recommended' | 'walk-up' |
+null` has replaced it. **One value because the two cannot both be true**, and two booleans would
+let them be — a user who ticked both would get an empty list with nothing on screen explaining
+why, and every reader would eventually have to pick a winner. Mutual exclusion is structural here
+rather than enforced by two coupled setters. It is its own `Reservations` section in the sheet,
+because two rows under "Only show" would not say they are one question.
+
+### A travel day is a day, and every trip has at least one
+
+`DAY_KINDS` is `['rest', 'resort', 'travel']`. Day one of a trip is a flight or a drive and so is
+the last day, and neither is a park day, a resort day or a rest day — so the two days every single
+trip contains were the two the picker had no word for, and they ended up marked "Not decided" or
+wrongly as a resort day. It is offered between Resort and Rest: it is a plan rather than an
+absence, and it reads back differently from a resort day, because landing at four in the afternoon
+is one evening meal near the hotel rather than a day's worth of choices. `brandViolet` is the one
+ramp stop no park or resort tier claims on a trip screen.
+
+**The local column needed nothing and Postgres did.** SQLite holds `kind` as plain TEXT with no
+CHECK of its own, so the value is legal on the device the moment the picker offers it;
+`trip_days_kind_known` is server-side only. That is exactly the silent failure this file warns
+about twice already — `pull()` and `push()` copy the column straight across, so a value the CHECK
+does not know is rejected by Postgres while the day sits on the phone looking saved.
+**`drizzle/0011_travel_day.sql` must be live before the JS that can write `travel` ships:
+`npm run db:migrate`, then `npm run update:prod`.**
+
+`trip-share.ts` now reads a `KIND_LABEL` map rather than a chain of ternaries. It was three
+levels deep and a kind added to `DAY_KINDS` and forgotten there fell through to `null`, which both
+share outputs print as "Nothing planned yet" — quietly turning a travel day into an oversight. A
+lookup keyed on `DayKind` cannot miss one.
+
+All four are JS-only except the migration, so they reach an installed build over the air.
+
 ## Settings is a grouped list, and it was the same complaint
 
 Reported on 2026-12-01 — "a lot there ... overwhelming and hard to find exactly what you are

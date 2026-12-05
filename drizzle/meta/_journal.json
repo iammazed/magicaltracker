@@ -78,6 +78,13 @@
       "when": 1794000649477,
       "tag": "0010_pale_christian_walker",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796450963658,
+      "tag": "0011_travel_day",
+      "breakpoints": true
     }
   ]
 }

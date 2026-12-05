@@ -101,6 +101,67 @@ export function regionAround(lat: number, lng: number): Viewport {
 }
 
 /**
+ * How much air to leave around a framed set, as a fraction of its own span.
+ *
+ * The pins are drawn at the edge of their own coordinates, so a frame with no
+ * margin puts the outermost restaurant half under the bezel. A fifth each side
+ * is enough that nothing in the set reads as cut off.
+ */
+const FRAME_PAD = 0.2;
+
+/**
+ * Frames everything in `items` — what the map should show once a filter has
+ * narrowed the set.
+ *
+ * Selecting EPCOT used to leave the camera wherever it was, so the answer to
+ * "where are these" was two gestures away: zoom out, find the park, zoom back
+ * in. The filter already knows which places it kept, and their bounding box is
+ * a better frame than any hardcoded per-area region would be — it needs no
+ * table to keep in step with the catalog, it is right for a filter that is not
+ * an area at all ("no reservations needed", a search), and it is right for
+ * both callers without this file learning what a park or a resort tier is.
+ *
+ * Floored at `MIN_CLUSTER_DELTA` rather than fitted exactly. Several venues
+ * genuinely share one building, so a tight fit on two of them would open at a
+ * zoom where the imagery has no tiles and the two pins overlap anyway. At the
+ * floor nothing clusters, which is the right behaviour for a set that small.
+ *
+ * `fallback` is what an empty set gets: there is nothing to frame, and moving
+ * the camera to nowhere is worse than leaving it over the whole resort.
+ */
+export function regionFor(
+  items: Positioned[],
+  fallback: Viewport = WDW_REGION,
+): Viewport {
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  let minLng = Infinity;
+  let maxLng = -Infinity;
+  let placed = 0;
+
+  for (const item of items) {
+    if (item.lat == null || item.lng == null) continue;
+    placed += 1;
+    if (item.lat < minLat) minLat = item.lat;
+    if (item.lat > maxLat) maxLat = item.lat;
+    if (item.lng < minLng) minLng = item.lng;
+    if (item.lng > maxLng) maxLng = item.lng;
+  }
+
+  if (placed === 0) return fallback;
+  // One place has no span of its own, so it gets the same frame "show on map"
+  // uses rather than a box of zero size padded out to the floor.
+  if (placed === 1) return regionAround(minLat, minLng);
+
+  return {
+    latitude: (minLat + maxLat) / 2,
+    longitude: (minLng + maxLng) / 2,
+    latitudeDelta: Math.max((maxLat - minLat) * (1 + 2 * FRAME_PAD), MIN_CLUSTER_DELTA),
+    longitudeDelta: Math.max((maxLng - minLng) * (1 + 2 * FRAME_PAD), MIN_CLUSTER_DELTA),
+  };
+}
+
+/**
  * `keepId` is never folded into a cluster.
  *
  * Used by the focused map, where the whole point is to show one specific

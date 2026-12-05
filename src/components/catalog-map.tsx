@@ -15,6 +15,7 @@ import { useTheme } from '@/hooks/use-theme';
 import {
   clusterPins,
   regionAround,
+  regionFor,
   WDW_REGION,
   zoomInto,
   type Viewport,
@@ -277,12 +278,23 @@ const TAP_SLOP = 30;
  *  name is a target people aim at, and before this only the dot was one. */
 const LABEL_SLOP = 4;
 
+/**
+ * How long a re-frame takes.
+ *
+ * Longer than the 280ms a cluster tap uses, because a filter change can travel
+ * right across the property where a cluster tap is always a zoom into
+ * something already on screen. Slow enough to read as the map moving somewhere
+ * rather than cutting, short enough not to be waited on.
+ */
+const FRAME_MS = 420;
+
 export function CatalogMap({
   places,
   doneIds,
   doneLabel,
   onOpen,
   focusId,
+  frameKey,
 }: {
   places: MapPlace[];
   /** Ids the user has logged — visited venues, or resorts stayed at. */
@@ -293,6 +305,22 @@ export function CatalogMap({
   /** Open zoomed to this place with its card already up, rather than on the
    *  whole of Walt Disney World. */
   focusId?: string | null;
+  /**
+   * A signature of the caller's filters. Whenever it CHANGES, the camera
+   * re-frames onto whatever `places` now holds.
+   *
+   * It is a key rather than a region because this file still knows nothing
+   * about parks or tiers: the caller says "the set you are showing is a
+   * different set now", and the frame is derived from the places themselves.
+   * And it is a key rather than watching `places`, which changes for reasons
+   * that must NOT move the camera — the catalog arriving from SQLite a beat
+   * after mount, a visit being logged, nearest-first re-sorting the array.
+   * Those all hand this component a new array holding the same geography.
+   *
+   * Omit it and the camera never moves on its own, which is what `show-on-map`
+   * wants: it opens framed on one place and should stay there.
+   */
+  frameKey?: string;
 }) {
   const theme = useTheme();
   const bottomInset = useBottomInset();
@@ -391,6 +419,37 @@ export function CatalogMap({
     () => clusterPins(places, viewport, focusId),
     [places, viewport, focusId],
   );
+
+  /**
+   * A changed filter moves the camera onto what is left.
+   *
+   * Reported as: picking EPCOT while looking at Magic Kingdom left the map
+   * exactly where it was, so every filter change was followed by a pinch out,
+   * a pan and a pinch back in — on a question the filter had already answered.
+   *
+   * The ref is the whole guard. `places` is in the dependency list because the
+   * frame is computed from it, but a `places` change on its own must not
+   * re-frame: this component is handed a fresh array when the catalog finishes
+   * loading, when a visit is logged, and on every nearest-first re-sort, and
+   * yanking the camera back from wherever somebody had panned is the bug the
+   * opening region's `useState` initialiser already exists to avoid. Only a
+   * new `frameKey` gets through, and it gets through once.
+   *
+   * It is seeded with the initial key rather than with undefined, so the first
+   * render does not re-frame a map that `initialRegion` has just framed — and
+   * `animateToRegion` from an unlaid-out map is a no-op on iOS in any case.
+   *
+   * `viewport` is deliberately NOT set here. `animateToRegion` fires
+   * `onRegionChangeComplete` when it lands, which is what re-clusters and
+   * re-places the labels — the same handover a cluster tap relies on. Setting
+   * it up front would cluster against a camera that has not arrived yet.
+   */
+  const framedKey = useRef(frameKey);
+  useEffect(() => {
+    if (frameKey === undefined || frameKey === framedKey.current) return;
+    framedKey.current = frameKey;
+    mapRef.current?.animateToRegion(regionFor(places), FRAME_MS);
+  }, [frameKey, places]);
 
   /**
    * One tap on a pin fires TWO native handlers, and nothing orders them.

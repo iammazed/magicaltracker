@@ -366,8 +366,15 @@ export async function migrate(db: SQLiteDatabase) {
  * `src/` outside `src/db/` imports the Drizzle schema and that boundary is
  * worth more than saving three lines. Add a value in both places or the
  * server will reject a day the picker happily offered.
+ *
+ * `travel` was added after `rest` and `resort`, and the local column needed
+ * nothing: SQLite holds `kind` as plain TEXT with no CHECK of its own (see
+ * migration 7 above for why), so the value is legal on the device the moment
+ * the picker offers it. **Only Postgres had to change**, which is precisely
+ * the shape of failure to watch for — a day the device saves happily and the
+ * server silently refuses on every sync.
  */
-export const DAY_KINDS = ['rest', 'resort'] as const;
+export const DAY_KINDS = ['rest', 'resort', 'travel'] as const;
 export type DayKind = (typeof DAY_KINDS)[number];
 
 export type TripDay = {
@@ -376,7 +383,7 @@ export type TripDay = {
   /** YYYY-MM-DD. */
   day: string;
   area_id: string | null;
-  /** `'rest'` or `'resort'`; null for a park day or an undecided one. */
+  /** One of `DAY_KINDS`; null for a park day or an undecided one. */
   kind: DayKind | null;
   note: string | null;
   created_at: string;

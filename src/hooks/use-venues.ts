@@ -71,7 +71,18 @@ export type VenueFilters = {
   kinds: string[];
   serviceTypes: string[];
   priceTiers: number[];
-  reservationsOnly: boolean;
+  /**
+   * One question with two answers, not two independent flags.
+   *
+   * `'recommended'` is the planner's filter — what has to be booked sixty days
+   * out. `'walk-up'` is the opposite question and the more useful one on the
+   * day: standing in a park at one o'clock, the thing worth knowing is where
+   * you can simply turn up. Modelled as one value because the two cannot both
+   * be true, and two booleans would let them be: a user who ticked both would
+   * get an empty list with nothing on screen explaining why, and some caller
+   * would eventually have to pick a winner.
+   */
+  reservations: 'recommended' | 'walk-up' | null;
   characterOnly: boolean;
   signatureOnly: boolean;
   unvisitedOnly: boolean;
@@ -83,7 +94,7 @@ export const NO_FILTERS: VenueFilters = {
   kinds: [],
   serviceTypes: [],
   priceTiers: [],
-  reservationsOnly: false,
+  reservations: null,
   characterOnly: false,
   signatureOnly: false,
   unvisitedOnly: false,
@@ -96,11 +107,38 @@ export function activeFilterCount(f: VenueFilters): number {
     (f.kinds.length ? 1 : 0) +
     (f.serviceTypes.length ? 1 : 0) +
     (f.priceTiers.length ? 1 : 0) +
-    (f.reservationsOnly ? 1 : 0) +
+    (f.reservations ? 1 : 0) +
     (f.characterOnly ? 1 : 0) +
     (f.signatureOnly ? 1 : 0) +
     (f.unvisitedOnly ? 1 : 0)
   );
+}
+
+/**
+ * A string that changes whenever the SET of matching venues could change.
+ *
+ * `CatalogMap` re-frames its camera when this changes, and it has to include
+ * `areaId` and `search` even though `activeFilterCount` deliberately excludes
+ * them: that count is about how many refinements to badge, and this is about
+ * whether the user is looking at different places than they were a moment ago.
+ * Typing in the search field narrows the map exactly as a chip does.
+ *
+ * Here rather than in the screen so the Dining tab cannot drift from the
+ * filter shape — a facet added to `VenueFilters` and forgotten here would stop
+ * the map following that facet, silently and only on one screen.
+ */
+export function filterSignature(f: VenueFilters): string {
+  return [
+    f.search.trim().toLowerCase(),
+    f.areaId ?? '',
+    f.kinds.join('+'),
+    f.serviceTypes.join('+'),
+    f.priceTiers.join('+'),
+    f.reservations ?? '',
+    f.characterOnly ? 'c' : '',
+    f.signatureOnly ? 's' : '',
+    f.unvisitedOnly ? 'u' : '',
+  ].join('|');
 }
 
 /**
@@ -142,7 +180,8 @@ export function useFilteredVenues(
         return false;
       }
       if (f.priceTiers.length && !f.priceTiers.includes(v.price_tier)) return false;
-      if (f.reservationsOnly && !v.reservations_recommended) return false;
+      if (f.reservations === 'recommended' && !v.reservations_recommended) return false;
+      if (f.reservations === 'walk-up' && v.reservations_recommended) return false;
       if (
         f.characterOnly &&
         !v.is_character_dinner_dining &&
@@ -171,7 +210,7 @@ export function useFilteredVenues(
     f.kinds,
     f.serviceTypes,
     f.priceTiers,
-    f.reservationsOnly,
+    f.reservations,
     f.characterOnly,
     f.signatureOnly,
     f.unvisitedOnly,

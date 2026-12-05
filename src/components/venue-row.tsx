@@ -5,6 +5,7 @@ import { AreaTone, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { VenueListItem } from '@/hooks/use-venues';
 import { formatCuisine, formatSubArea } from '@/lib/labels';
+import { characterLabel, characterShort } from '@/lib/meals';
 
 /** Shorthand a Disney guest already reads fluently. */
 const SERVICE_LABEL: Record<string, string> = {
@@ -35,8 +36,10 @@ export function VenueRow({
   const theme = useTheme();
   const tone = theme[AreaTone[venue.area_id] ?? 'brandTeal'];
   const visited = visitCount > 0;
-  const character =
-    venue.is_character_breakfast_dining || venue.is_character_dinner_dining;
+  // The badge text names the meals when there is only one of them — see
+  // `characterShort` for why the row gets `AM`/`PM` where the detail screen
+  // spells it out.
+  const character = characterShort(venue);
 
   const service = venue.service_type.map((s) => SERVICE_LABEL[s] ?? s).join(', ');
 
@@ -49,7 +52,9 @@ export function VenueRow({
       accessibilityRole="button"
       accessibilityLabel={
         `${venue.name}, ${areaName}` +
-        (character ? ', character dining' : '') +
+        // Spelled out here, where there is no column width to run out of:
+        // "character breakfast" rather than the badge's "CHARACTERS AM".
+        (character ? `, ${characterLabel(venue)?.toLowerCase()}` : '') +
         (visitCount ? `, visited ${visitCount} time${visitCount > 1 ? 's' : ''}` : '')
       }
       style={({ pressed }) => [
@@ -107,11 +112,16 @@ export function VenueRow({
               said nothing, so the only way to find a character meal was to
               know which ones they are and open each. Gold, matching the badge
               on the detail screen, because a row that marks it one colour and
-              a screen that marks it another reads as two different facts. */}
+              a screen that marks it another reads as two different facts.
+
+              It used to read `CHARACTERS` on every one of the thirteen, which
+              is wrong on six of them: four are breakfast only and two are
+              dinner only, so the row promised characters at a meal they are
+              not out for. */}
           {character ? (
             <View style={[styles.badge, { backgroundColor: theme.goldSurface }]}>
               <ThemedText type="small" style={[styles.badgeText, { color: theme.gold }]}>
-                CHARACTERS
+                {character}
               </ThemedText>
             </View>
           ) : null}

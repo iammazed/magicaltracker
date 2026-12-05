@@ -39,6 +39,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useTrips } from '@/hooks/use-trips';
 import {
   activeFilterCount,
+  filterSignature,
   useAreas,
   useFilteredVenues,
   useVenues,
@@ -465,6 +466,13 @@ export default function CatalogScreen() {
             places={mapPlaces}
             doneIds={visitedIds}
             doneLabel="visited"
+            // Picking EPCOT moves the camera to EPCOT. The map used to stay
+            // put, so answering "where are these" meant pinching out, finding
+            // the park and pinching back in — on a question the chip had
+            // already answered. The signature covers every facet including
+            // the search box, since typing narrows the map the same way a
+            // chip does.
+            frameKey={filterSignature(filters)}
             onOpen={(p) => router.push({ pathname: '/venue/[id]', params: { id: p.id } })}
           />
         ) : filtered.length === 0 ? (
