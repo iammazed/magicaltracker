@@ -19,6 +19,8 @@ import { BOOKING_OPENS_AT, bookingWindow } from '@/lib/booking';
 import { datesBetween, formatRange, formatShort } from '@/lib/calendar';
 import { formatCuisine } from '@/lib/labels';
 import { todayISO, type Trip } from '@/lib/local-db';
+import { formatMoney, formatMoneyWhole } from '@/lib/money';
+import { spendCaveat, spendWithin } from '@/lib/spend';
 
 export default function TripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -27,7 +29,7 @@ export default function TripScreen() {
   const { trips, plansFor, removePlan, toggleBooked, setReservationTime, deleteTrip } =
     useTrips();
   const { data: venues } = useVenues();
-  const { byVenue } = useVisits();
+  const { byVenue, visits } = useVisits();
 
   const trip = trips.find((t) => t.id === id) ?? null;
   const venueById = useMemo(() => new Map(venues.map((v) => [v.id, v])), [venues]);
@@ -56,6 +58,19 @@ export default function TripScreen() {
    */
   const inRange = new Set(datesBetween(trip.start_date, trip.end_date));
   const unplaced = plans.filter((p) => !p.planned_on || !inRange.has(p.planned_on));
+
+  /**
+   * What the trip has cost so far.
+   *
+   * A plain call rather than a `useMemo`, deliberately: everything above the
+   * early return for a missing trip is a hook and everything below it is not,
+   * and a memo added here would be a CONDITIONAL hook — the exact fault that
+   * had to be fixed on the home screen, where it throws "Rendered more hooks
+   * than during the previous render" the moment the guard flips. This is a
+   * single filter over a few hundred rows and is not worth the risk of
+   * getting that wrong twice.
+   */
+  const spend = spendWithin(visits, trip.start_date, trip.end_date);
 
   const confirmDelete = () =>
     Alert.alert('Delete this trip?', 'The dining list goes with it. Logged visits are kept.', [
@@ -161,6 +176,48 @@ export default function TripScreen() {
                 Open
               </ThemedText>
             </Pressable>
+          </Section>
+        ) : null}
+
+        {/* ── What it cost ─────────────────────────────────────────
+            Only once there is a figure, which means it is absent on every
+            upcoming trip and on a trip somebody logged meals for without
+            recording what they paid. A card headed "What it cost" showing
+            "$0" would read as a trip that cost nothing.
+
+            Free, like the field that feeds it: recording what a meal cost is
+            data entry, and charging to see the sum of figures somebody typed
+            in themselves would be the worst version of a paywall. */}
+        {spend.counted > 0 ? (
+          <Section title="What it cost">
+            <View
+              style={[
+                styles.cost,
+                { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+              ]}
+            >
+              <View style={styles.costMain}>
+                <ThemedText style={[styles.costTotal, { color: theme.accentText }]}>
+                  {formatMoneyWhole(spend.cents)}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textFaint">
+                  {/* The caveat is not optional. "across 6 meals · 4 without
+                      a figure" is the difference between a total and a floor,
+                      and a number that quietly omits half the trip is one
+                      somebody will check against their statement and
+                      conclude the app cannot add up. */}
+                  {spendCaveat(spend)}
+                </ThemedText>
+              </View>
+              {spend.perMeal != null ? (
+                <View style={styles.costSide}>
+                  <ThemedText type="smallBold">{formatMoney(spend.perMeal)}</ThemedText>
+                  <ThemedText type="small" themeColor="textFaint">
+                    a meal
+                  </ThemedText>
+                </View>
+              ) : null}
+            </View>
           </Section>
         ) : null}
 
@@ -389,6 +446,19 @@ function Section({
 }
 
 const styles = StyleSheet.create({
+  cost: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    padding: Spacing.three,
+    borderRadius: Radius.large,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  costMain: { flex: 1, gap: 1 },
+  // Above the inherited 24, so it sets its own line height or the digits are
+  // cropped top and bottom.
+  costTotal: { fontSize: 28, lineHeight: 32, fontWeight: '700' },
+  costSide: { alignItems: 'flex-end', gap: 1 },
   container: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: Spacing.three, gap: Spacing.four, paddingBottom: Spacing.six },

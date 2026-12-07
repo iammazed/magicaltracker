@@ -66,6 +66,7 @@ type LocalVisit = {
   rating: number | null;
   would_return: number | null;
   party_size: number | null;
+  spend_cents: number | null;
   note: string | null;
   dishes: string | null;
   date_exact: number;
@@ -224,6 +225,9 @@ async function push(db: SQLiteDatabase, userId: string): Promise<number> {
     rating: v.rating,
     would_return: v.would_return == null ? null : !!v.would_return,
     party_size: v.party_size,
+    // Integer cents, so this is a plain column copy with nothing to convert.
+    // That is the whole reason it is not `numeric` — see the migration note.
+    spend_cents: v.spend_cents,
     note: v.note,
     // SQLite stores these as a JSON string; Postgres wants a real text[].
     dishes: jsonList(v.dishes),
@@ -292,7 +296,7 @@ async function pull(db: SQLiteDatabase, userId: string): Promise<number> {
       name: 'trip_plans',
       columns: 'id, trip_id, venue_id, booked, note, planned_on, reservation_time, created_at',
     },
-    { name: 'visits', columns: 'id, venue_id, visited_on, date_exact, rating, would_return, party_size, note, dishes, created_at, updated_at' },
+    { name: 'visits', columns: 'id, venue_id, visited_on, date_exact, rating, would_return, party_size, spend_cents, note, dishes, created_at, updated_at' },
     { name: 'stays', columns: 'id, resort_id, check_in, check_out, rating, room_type, note, created_at, updated_at' },
     { name: 'challenge_marks', columns: 'id, challenge_id, step_id, created_at, updated_at' },
   ] as const;
@@ -374,11 +378,12 @@ async function insertPulled(
   } else if (table === 'visits') {
     await db.runAsync(
       `INSERT OR IGNORE INTO visits
-         (id, venue_id, visited_on, rating, would_return, party_size, note,
-          dishes, photos, date_exact, created_at, updated_at, synced_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
+         (id, venue_id, visited_on, rating, would_return, party_size, spend_cents,
+          note, dishes, photos, date_exact, created_at, updated_at, synced_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
       String(r.id), String(r.venue_id), String(r.visited_on),
       (r.rating as number) ?? null, bit(r.would_return), (r.party_size as number) ?? null,
+      (r.spend_cents as number) ?? null,
       (r.note as string) ?? null,
       Array.isArray(r.dishes) && r.dishes.length ? JSON.stringify(r.dishes) : null,
       bit(r.date_exact) ?? 1,

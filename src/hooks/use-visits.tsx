@@ -67,6 +67,12 @@ export type AddVisitInput = {
   rating?: number | null;
   wouldReturn?: boolean | null;
   partySize?: number | null;
+  /**
+   * What it cost, in whole CENTS. Free, like the rest of this form — it is
+   * data entry, and nothing can derive what somebody paid. Null means not
+   * recorded, which is not the same as free.
+   */
+  spendCents?: number | null;
   /** Premium. Stored as a JSON array. */
   dishes?: string[] | null;
   /** Premium. Local file URIs, stored as a JSON array. */
@@ -156,15 +162,17 @@ export function VisitsProvider({ children }: { children: React.ReactNode }) {
       const now = new Date().toISOString();
       await db.runAsync(
         `INSERT INTO visits
-           (id, venue_id, visited_on, rating, would_return, party_size, note,
-            dishes, photos, date_exact, created_at, updated_at, synced_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+           (id, venue_id, visited_on, rating, would_return, party_size,
+            spend_cents, note, dishes, photos, date_exact,
+            created_at, updated_at, synced_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
         uuid(),
         input.venueId,
         input.visitedOn ?? todayISO(),
         input.rating ?? null,
         input.wouldReturn == null ? null : input.wouldReturn ? 1 : 0,
         input.partySize ?? null,
+        input.spendCents ?? null,
         input.note ?? null,
         input.dishes?.length ? JSON.stringify(input.dishes) : null,
         input.photos?.length ? JSON.stringify(input.photos) : null,
@@ -203,9 +211,10 @@ export function VisitsProvider({ children }: { children: React.ReactNode }) {
       const now = new Date().toISOString();
       const stmt = await db.prepareAsync(
         `INSERT INTO visits
-           (id, venue_id, visited_on, rating, would_return, party_size, note,
-            dishes, photos, date_exact, created_at, updated_at, synced_at)
-         VALUES (?, ?, ?, NULL, NULL, NULL, NULL, NULL, NULL, ?, ?, ?, NULL)`,
+           (id, venue_id, visited_on, rating, would_return, party_size,
+            spend_cents, note, dishes, photos, date_exact,
+            created_at, updated_at, synced_at)
+         VALUES (?, ?, ?, NULL, NULL, NULL, NULL, NULL, NULL, NULL, ?, ?, ?, NULL)`,
       );
       try {
         await db.withTransactionAsync(async () => {
@@ -255,13 +264,14 @@ export function VisitsProvider({ children }: { children: React.ReactNode }) {
       await db.runAsync(
         `UPDATE visits
             SET visited_on = ?, rating = ?, would_return = ?, party_size = ?,
-                note = ?, dishes = ?, photos = ?, date_exact = ?,
-                updated_at = ?, synced_at = NULL
+                spend_cents = ?, note = ?, dishes = ?, photos = ?,
+                date_exact = ?, updated_at = ?, synced_at = NULL
           WHERE id = ?`,
         input.visitedOn ?? todayISO(),
         input.rating ?? null,
         input.wouldReturn == null ? null : input.wouldReturn ? 1 : 0,
         input.partySize ?? null,
+        input.spendCents ?? null,
         input.note ?? null,
         input.dishes?.length ? JSON.stringify(input.dishes) : null,
         input.photos?.length ? JSON.stringify(input.photos) : null,

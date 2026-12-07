@@ -24,7 +24,9 @@ import { useVenues } from '@/hooks/use-venues';
 import { useVisits } from '@/hooks/use-visits';
 import { formatRange, formatShort } from '@/lib/calendar';
 import { tapSaved } from '@/lib/haptics';
+import { formatMoney, formatMoneyWhole } from '@/lib/money';
 import { recapFigures, recapFor, shortCount } from '@/lib/recap';
+import { spendCaveat, spendWithin } from '@/lib/spend';
 import { shareViewAsPng } from '@/lib/share-image';
 
 /**
@@ -91,6 +93,19 @@ export default function RecapScreen() {
    * `recapFigures` drops the figure at zero rather than printing it.
    */
   const walked = trip ? steps.totalBetween(trip.start_date, trip.end_date) : 0;
+
+  /**
+   * What the trip cost.
+   *
+   * **On the screen and never on the card**, which is the same kind of
+   * decision `share-card.tsx` records about what a public image may carry.
+   * The card holds the trip's name, its dates and counts; what somebody
+   * spent on holiday is the most personal number this app stores, and the
+   * one thing on here that would be actively unwelcome in a feed. It is also
+   * why it is not in `recapFigures` — a figure in that list is a candidate
+   * for the card by construction.
+   */
+  const spend = trip ? spendWithin(visits, trip.start_date, trip.end_date) : null;
 
   const recap = useMemo(
     () =>
@@ -251,6 +266,34 @@ export default function RecapScreen() {
                     </ThemedText>
                   </Pressable>
                 ))}
+              </Section>
+            ) : null}
+
+            {spend && spend.counted > 0 ? (
+              <Section
+                title="What it cost"
+                caption="Only on this screen — never on the card"
+              >
+                <View
+                  style={[
+                    styles.row,
+                    { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+                  ]}
+                >
+                  <View style={styles.rowMain}>
+                    <ThemedText type="smallBold">
+                      {formatMoneyWhole(spend.cents)}
+                    </ThemedText>
+                    <ThemedText type="small" themeColor="textFaint">
+                      {spendCaveat(spend)}
+                    </ThemedText>
+                  </View>
+                  {spend.perMeal != null ? (
+                    <ThemedText type="small" themeColor="textFaint">
+                      {formatMoney(spend.perMeal)} a meal
+                    </ThemedText>
+                  ) : null}
+                </View>
               </Section>
             ) : null}
 

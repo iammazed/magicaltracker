@@ -1,0 +1,2 @@
+ALTER TABLE "visits" ADD COLUMN "spend_cents" integer;--> statement-breakpoint
+ALTER TABLE "visits" ADD CONSTRAINT "visits_spend_not_negative" CHECK ("visits"."spend_cents" is null or "visits"."spend_cents" >= 0);

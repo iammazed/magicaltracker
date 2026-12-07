@@ -2818,6 +2818,216 @@ early goes last; worth a look by hand when adding one.
 
 ---
 
+## Looking backwards: spend, anniversaries and the diary
+
+Three more on 2026-12-06, after the three above, and the thing they have in common is
+direction. Everything that shipped before them points forwards — a countdown, a planner, a
+booking window, a list of places you have not tried. These point at what already happened.
+
+**All three are free.** Not generosity: spend is data entry, which this app never paywalls, and
+the other two are readings of data entry. The two premium features in the batch above both sell
+PLANNING, which is depth and convenience; looking back at your own log is not something to charge
+for, and the recap already settled the same argument for the same reason.
+
+### Spend is `spend_cents`, an integer, and the name is load-bearing
+
+`visits.spend_cents`, local `SCHEMA_VERSION 12`, drizzle `0012_spend_cents.sql`. One nullable
+column, and the only new column any of this needed.
+
+**Cents, not dollars, because these get summed.** A trip total, a month in the journal, a
+lifetime figure — thirty meals at `$x.99` is thirty chances for a float to land a cent out, on a
+number somebody is going to check against their credit card statement.
+
+**Postgres `numeric` would be exact and is still wrong, for `reservation_time`'s reason.** Sync
+is a straight column copy; supabase-js returns a `numeric` as a **string** to preserve precision,
+and SQLite has no decimal type to receive it into. The two sides would disagree about how the
+same value is spelled and the row would change shape on every round trip. An integer is an
+integer in Postgres, in SQLite and in JS, up to 2^53 — about ninety trillion dollars.
+
+**`smallint` would not do either:** it caps at 32,767, which is $327.67, and a signature dinner
+for four clears that.
+
+**The column is `spend_cents` and never `spend`.** A column called `spend` holding `4250` is the
+bug waiting to happen: one reader prints "$4,250" and nothing throws. Every conversion in either
+direction lives in `src/lib/money.ts` and nowhere else — `parseMoney`, `spendInput`,
+`formatMoney`, `formatMoneyWhole`.
+
+**Null means not recorded; zero means free.** A kiosk churro at $0.00 is a claim and no figure at
+all is the absence of one, and folding them together is what happens the first time somebody
+averages the column. So `parseMoney('.')` is **null, not 0** — a string with no digit in it is
+not a number. That was a real bug, caught by its own test: `'.'` survives the "is there anything
+here" check and parses to zero.
+
+**The server CHECK has no upper bound, on purpose.** `visits_spend_not_negative` rejects a
+negative, which is not a quantity this column can express and which RLS would otherwise let an
+authenticated request POST directly. It deliberately does NOT cap the amount: the app caps input
+at $9,999.99 so a fat-fingered field cannot record a hundred thousand dollars, but a ceiling in
+the database would turn one genuinely expensive meal into a push that fails forever on a row that
+looks saved. **A client-side cap degrades to an annoyance; a server-side one degrades to silent
+data loss.**
+
+**One currency and no column for it.** Walt Disney World charges in USD and every catalog read is
+scoped to `ACTIVE_DESTINATION`, so there is exactly one currency in play. A currency column now
+would be a field that can only hold `USD`, and it would not be enough anyway — a trip recorded in
+two currencies needs a dated rate per trip before a total means anything. That is a feature, and
+it arrives with Disneyland Paris or not at all.
+
+**The CSV exports DOLLARS**, under the header `spend_usd`, with two decimal places always. The
+audience opens it in Numbers and wants to format a column as currency and total it; `4250` is a
+number nobody asked for. Empty for a visit with no figure, never `0.00`.
+
+**Where the total appears, and where it does not.** The trip screen (a running total, only once
+there is a figure), the recap screen, and the journal's lifetime figures. **Never on a share
+card.** `share-card.tsx` records that what goes on the card is a privacy decision rather than a
+layout one, and what somebody spent on holiday is the most personal number this app holds — it is
+the one thing here that would be actively unwelcome in a feed. That is also why it is not in
+`recapFigures`: a figure in that list is a candidate for the card by construction.
+
+**The caveat under a total is not optional.** `spendCaveat` prints "across 6 meals · 4 without a
+figure", because that is the difference between a total and a floor. A number that quietly omits
+half the trip is one somebody checks against their statement and concludes the app cannot add up.
+
+**`spendWithin` requires `date_exact`; `spendEver` deliberately does not.** Opposite rules, both
+right. A placeholder-dated backfill cannot be placed inside a trip's dates — that is the recap's
+rule and the reason it exists — but if somebody went back and filled in what one cost, the amount
+is a real fact about real money and belongs in a lifetime total. The date being unknown says
+nothing about the figure.
+
+### `npm run check:schema`, because `tsc` cannot read inside a string
+
+`scripts/check-user-schema.mjs`. `check:catalog` proves the five disposable `catalog_` tables
+survive a DDL change; this is the other half, and the half that holds data nobody can get back.
+
+It reads the ladder out of `local-db.ts` and the statements out of `use-visits.tsx`,
+`use-trips.tsx`, `use-steps.ts`, `use-challenge-marks.tsx` and `sync.ts` — never its own copy,
+for the reason the uncommitted step-window test records: a test holding a transcription agrees
+with itself and nothing else.
+
+Four things it checks, and **both failure classes were mutation-tested when it was written:**
+
+1. **Every version from 1 upgrades to `SCHEMA_VERSION`**, replayed step by step in a real
+   in-memory SQLite, ending with the same columns a fresh install has. A fresh database is the
+   path that is easy to test and not the path users run — which is exactly how `destination_id`
+   shipped green and killed `onInit` on every existing device.
+2. **A row written at the previous version survives the newest step** and reads `null` in the new
+   column rather than zero.
+3. **Every literal user-table statement prepares** against the migrated schema. Removing the
+   `ALTER` produces four "table visits has no column named spend_cents" failures, which is the
+   `destination_id` disaster caught before a phone sees it.
+4. **Each `INSERT`'s column list and `VALUES` list are the same length.** `INSERT INTO visits (a,
+   b, c) VALUES (?, ?)` is valid TypeScript. The mutation was run and **`tsc --noEmit` exited 0
+   on it** — this check and `prepare` both caught it.
+
+Plus: every column `pull()` names in its select string must exist locally, since that string is
+the half of the sync contract that lives in plain text.
+
+The scanner has two traps worth knowing if it ever needs editing. Template literals are found by
+anchoring to `execAsync(` rather than to the next backtick, because step 4's `//` comment
+contains a RAW backtick around `syncCatalogSchema` and a naive scan read that as a step's worth of
+SQL. And `] as const;` is searched for **from** the opening bracket, because `USER_TABLES` at the
+top of `sync.ts` ends the same way — a search from zero finds that one, the slice runs backwards,
+and the result reads as "pull() names no tables" rather than as a broken scanner.
+
+### "Three years ago today", and it fires on the exact day
+
+`src/lib/onthisday.ts`, rendered by `src/components/on-this-day.tsx` on Home only.
+
+**This is the answer to the real problem with a trip tracker: for eleven months of the year there
+is nothing to do in it.** The countdown covers the weeks before a trip and the passport covers
+the days during one. The dead months have a planner somebody already filled in and statistics
+that do not change. An anniversary is the one thing in the app that arrives on its own.
+
+**Exact, never a window.** "This week" or ±3 days was considered and rejected: a card headed
+"three years ago today" that means "roughly this time of year" is a small lie about the one fact
+it is built on, and it would appear on about a hundred days a year instead of a dozen — at which
+point it is wallpaper rather than a surprise. **Rare is the feature.**
+
+**29 February gets an anniversary once every four years.** Sliding it onto 1 March would be
+inventing the date, which is the same mistake as printing a backfill's placeholder.
+
+**Placeholder dates are excluded, and without that guard the feature is a bug.** Onboarding
+writes today's date with `date_exact = 0` for twenty-odd places at once. A year later every one of
+them would have an anniversary on the same morning, and the app would announce that one year ago
+today you ate at twenty-three restaurants.
+
+**The OLDEST anniversary wins, not the most recent.** Five years ago is the better card, and the
+one-year memory comes round four more times before the five-year one does. Ties break on rating,
+then on having a photo, then on id — and that last clause is not decoration: the card is rebuilt
+whenever the visit store refreshes, and a comparator that can return 0 for two different rows
+lets the headline memory change between renders on the same day.
+
+**Company is counted by PLACE, not by row.** "and 2 more places that day" is what the card says,
+and two meals at the same restaurant in one day is one place.
+
+It renders below the countdown — a trip you are about to take beats one you already took — and
+above everything else, because in the months when there is no countdown it is the only thing on
+the screen that changed since last time. It returns null on an ordinary day and takes its whole
+card with it, the same shape as `StepsSection`.
+
+`todayISO()` is read inside the memo, so a day rolling over while the app sits in the foreground
+will not move it until the visit store changes. That is a few hours of staleness on a decorative
+card and is not worth an `AppState` listener; `use-welcome-back` has one because it WRITES a
+"last seen" day and getting that wrong costs a greeting.
+
+### The journal is the third reading of the same log
+
+`src/lib/journal.ts` and `src/app/journal.tsx`.
+
+Passport is the log as **stamps** — what you have covered, as a keepsake. Stats is the log as
+**numbers** — how much of the property you have eaten through. Neither answers "what did we
+actually do", which is the question somebody has when they want to look back rather than plan
+forward, and it is the reading that feels like a scrapbook.
+
+**Months, not trips.** Grouping by trip was the first instinct and is wrong twice: plenty of
+logged meals belong to no trip at all — anything logged before trips existed, anything from a
+visit nobody planned in the app, every onboarding backfill — so a trip-grouped diary needs an
+"everything else" bucket holding most of the early entries. And a trip is not a property of the
+entry, it is a row in another table: group by it and the diary silently rewrites itself when
+somebody edits a trip's dates. The trip NAME still appears on entries that fall inside one, which
+is the useful half of the idea without making the structure depend on it.
+
+**Days descend and entries inside a day ascend.** The two halves point opposite ways on purpose.
+Reading a diary means starting with the most recent day. Inside one day a check-in opens it and
+the meals follow — and `trip_plans` already established the rule this inherits: **there is no
+time on a meal, so the order it was added in is the only honest order available.** Reversing
+within the day would put dinner above breakfast and claim an order the data cannot support.
+
+**Undated entries get a trailing section of their own**, labelled "Date not set · tap one to say
+when". In a chronological view a placeholder is twenty rows claiming to be the most recent thing
+that happened, on top of a real meal from last week. The label is also a quiet invitation to fix
+them, which is exactly how a placeholder stops being one. A placeholder never picks up a trip
+name either — "on your April 2027 trip" is a claim the row cannot support.
+
+**A `SectionList`, not a ScrollView**, and the undated bucket is a SECTION rather than a footer.
+A long-standing user has hundreds of entries each carrying up to six photos, and a footer holding
+twenty rows is twenty rows mounted at all times. Same reasoning as `cluster.ts` on the map.
+
+**A pushed route, not a sixth tab.** Five is iOS's maximum before the rest collapse into "More",
+and `app-tabs.tsx` already records what a sixth would cost: Dining and Resorts merging behind a
+segmented control. Not a trade worth making for a screen somebody opens to reminisce. The way in
+is the "Recently logged" section on Home, which is a four-row preview of this exact list and
+previously stopped at four rows with nothing saying there were more.
+
+**A row shows three photos where a visit may hold six.** A diary entry is not a gallery: six
+thumbnails is a band of pictures wide enough to push the note off the bottom of the row, and the
+rest are one tap away on the venue.
+
+**The left gutter is the day number over the weekday.** The month is the section heading, so
+repeating it per row would be the third time that word appeared on screen — and the weekday is
+the half people actually orient by, "that was the Saturday" being how a holiday is remembered. An
+undated row keeps a blank gutter rather than losing it, because the gutter is what holds every
+row on the same left edge.
+
+**A month caption falls back to an entry count.** A month holding nothing but a stay somebody has
+not checked out of has no meals and no nights, every clause drops out, and an empty caption
+prints a blank line under the heading — which reads as something that failed to load.
+
+Notes and dishes render on a journal row whenever they exist, with no second premium check, for
+the venue screen's reason: taking away something somebody wrote is a different act from declining
+to let them write more.
+
+---
+
 ## Settings is a grouped list, and it was the same complaint
 
 Reported on 2026-12-01 — "a lot there ... overwhelming and hard to find exactly what you are

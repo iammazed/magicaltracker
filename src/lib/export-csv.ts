@@ -36,8 +36,28 @@ const row = (cells: unknown[]) => cells.map(cell).join(',');
 const VISIT_HEADER = [
   'venue_id', 'venue_name', 'area', 'sub_area', 'resort', 'venue_kind',
   'cuisine', 'price_tier', 'visited_on', 'date_is_exact', 'rating',
-  'would_return', 'party_size', 'dishes', 'photo_count', 'note', 'logged_at',
+  'would_return', 'party_size', 'spend_usd', 'dishes', 'photo_count', 'note',
+  'logged_at',
 ];
+
+/**
+ * Cents out, DOLLARS in the file.
+ *
+ * The column is stored in cents because it gets summed and a float cannot be
+ * trusted to add up — but the audience for this file opens it in Numbers or
+ * Excel and wants to format a column as currency and total it. `42.50` does
+ * that; `4250` is a number nobody asked for, and the header `spend_usd` would
+ * be a lie about it.
+ *
+ * Two decimal places always, so the column is uniform and the spreadsheet
+ * types it as a number rather than guessing per row. Empty for a visit with no
+ * figure recorded, which is NOT zero: a free churro is a claim and no figure
+ * is the absence of one, and writing 0.00 would fold the second into the
+ * first the moment anybody averaged the column.
+ */
+function dollars(cents: number | null): string {
+  return cents == null ? '' : (cents / 100).toFixed(2);
+}
 
 const STAY_HEADER = [
   'resort_id', 'resort_name', 'area', 'tier', 'ownership',
@@ -79,6 +99,7 @@ export function visitsCsv(
         visit.rating,
         visit.would_return == null ? '' : visit.would_return ? 'yes' : 'no',
         visit.party_size,
+        dollars(visit.spend_cents),
         jsonList(visit.dishes).join('; '),
         jsonList(visit.photos).length,
         visit.note,

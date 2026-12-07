@@ -92,6 +92,33 @@ export const visits = pgTable(
     wouldReturn: boolean('would_return'),
     partySize: smallint('party_size'),
 
+    /**
+     * What the meal cost, in whole CENTS. Null means not recorded, which is
+     * different from free.
+     *
+     * **`integer` cents rather than `numeric` dollars**, and the reason is the
+     * same one that makes `reservation_time` a `text` column: sync is a
+     * straight column copy. supabase-js hands a `numeric` back as a STRING to
+     * avoid losing precision, and SQLite has no decimal type to receive it
+     * into — so the two sides would disagree about the representation of the
+     * same value and a row would change shape on every round trip. An integer
+     * is an integer in Postgres, in SQLite and in JS.
+     *
+     * Floating dollars were never a candidate: these get SUMMED, into a trip
+     * total somebody will check against their card statement.
+     *
+     * **Named `spend_cents`, never `spend`.** A column called `spend` holding
+     * `4250` is the bug waiting to happen — one reader prints "$4,250" and
+     * nothing throws. See `src/lib/money.ts`, which owns every conversion.
+     *
+     * `smallint` would not do: it caps at 32,767, which is $327.67, and a
+     * signature dinner for four clears that.
+     *
+     * Free to fill in, like every other field on this table. It is data
+     * entry, and nothing can derive what somebody paid.
+     */
+    spendCents: integer('spend_cents'),
+
     /* Premium depth. */
     note: text('note'),
     dishes: text('dishes').array().notNull().default(sql`'{}'::text[]`),
@@ -101,6 +128,21 @@ export const visits = pgTable(
   (t) => [
     index('visits_user_idx').on(t.userId),
     index('visits_user_venue_idx').on(t.userId, t.venueId),
+    /**
+     * Nonsense only, with no upper bound.
+     *
+     * A ceiling here would be the wrong kind of guard. The app caps input at
+     * $9,999.99 because a field somebody fat-fingers should not record a
+     * hundred thousand dollars — but if a real meal ever exceeds whatever
+     * number is written here, the push fails and keeps failing, invisibly, on
+     * a row that looks saved. A client-side cap degrades to an annoyance; a
+     * server-side one degrades to silent data loss.
+     *
+     * Negative is a different case: it is not a quantity this column can
+     * express, the app cannot produce one, and RLS lets an authenticated
+     * request POST straight at the table.
+     */
+    check('visits_spend_not_negative', sql`${t.spendCents} is null or ${t.spendCents} >= 0`),
     ownRowsOnly('visits'),
   ],
 );

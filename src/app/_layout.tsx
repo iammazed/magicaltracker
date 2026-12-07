@@ -179,6 +179,11 @@ function RootLayout() {
                 name="trip-share"
                 options={{ title: 'Share', presentation: 'modal' }}
               />
+              {/* The diary. A pushed route rather than a sixth tab: five is
+                  iOS's maximum before the rest collapse into "More", and the
+                  way in is "Recently logged" on Home, which is a four-row
+                  preview of this exact list. */}
+              <Stack.Screen name="journal" options={{ title: 'Journal' }} />
               <Stack.Screen name="settings" options={{ title: 'Settings' }} />
               <Stack.Screen
                 name="sign-in"

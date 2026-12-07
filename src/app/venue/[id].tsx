@@ -22,6 +22,7 @@ import { useVenueVisits } from '@/hooks/use-visits';
 import { formatDate } from '@/lib/calendar';
 import { jsonList } from '@/lib/local-db';
 import { formatArray, formatCuisine, formatSubArea, titleCase } from '@/lib/labels';
+import { formatMoney } from '@/lib/money';
 import { characterLabel } from '@/lib/meals';
 
 /** SF Symbol on iOS, Material name elsewhere. */
@@ -186,6 +187,11 @@ export default function VenueDetailScreen() {
                           ? '  ·  Would return'
                           : '  ·  Would not return'}
                       {v.party_size ? `  ·  Party of ${v.party_size}` : ''}
+                      {/* Cents shown here and nowhere else. On one meal the
+                          cents are the number somebody actually paid; on a
+                          total they are noise, which is why `formatMoneyWhole`
+                          exists for the sums. */}
+                      {v.spend_cents != null ? `  ·  ${formatMoney(v.spend_cents)}` : ''}
                     </ThemedText>
 
                     {/* Premium detail. Rendered whenever it exists rather than

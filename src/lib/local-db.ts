@@ -22,7 +22,7 @@ import { seedCatalogIfNeeded, syncCatalogSchema } from '@/lib/catalog-db';
 export const DATABASE_NAME = 'magicaltracker.db';
 
 /** Bump when the schema below changes, and add a matching step in migrate(). */
-const SCHEMA_VERSION = 11;
+const SCHEMA_VERSION = 12;
 
 export async function migrate(db: SQLiteDatabase) {
   // WAL keeps reads fast while a write is in flight, which matters when the
@@ -341,6 +341,54 @@ export async function migrate(db: SQLiteDatabase) {
     version = 11;
   }
 
+  if (version < 12) {
+    await db.execAsync(`
+      -- What a meal cost, in whole CENTS.
+      --
+      -- Disney dining is expensive and a trip total is a number people
+      -- genuinely want and cannot easily get: the charges land on a room
+      -- folio in a hundred lines, or across three cards, and nobody adds
+      -- them up until the trip is a fortnight gone. One field on the screen
+      -- where somebody is already rating the meal answers it.
+      --
+      -- ## Cents, not dollars
+      --
+      -- These get SUMMED — a trip total, a month in the journal, a lifetime
+      -- figure — and a float cannot be trusted to add up. Thirty meals at
+      -- $x.99 is thirty chances to land a cent out, on a number somebody is
+      -- going to check against a credit card statement.
+      --
+      -- Postgres \`numeric\` would be exact and is still wrong here, for the
+      -- same reason \`reservation_time\` is \`text\` rather than \`time\`:
+      -- sync is a straight column copy, supabase-js returns a \`numeric\` as
+      -- a STRING to preserve precision, and SQLite has no decimal type to
+      -- receive it into. The two sides would disagree about how the same
+      -- value is spelled, and the row would change shape on every round
+      -- trip. An integer is an integer on both sides and in JS.
+      --
+      -- ## And the column says so in its name
+      --
+      -- \`spend_cents\`, never \`spend\`. A column called \`spend\` holding
+      -- 4250 is the bug waiting to happen: one reader prints "$4,250" and
+      -- nothing throws. Every conversion in either direction lives in
+      -- \`src/lib/money.ts\` and nowhere else.
+      --
+      -- Null means not recorded, which is NOT the same as free — a kiosk
+      -- churro at $0.00 is a claim, and no figure at all is the absence of
+      -- one. Every row written before this column existed is therefore
+      -- already correct and there is nothing to backfill.
+      --
+      -- No CHECK here. SQLite cannot add one by ALTER, and the server-side
+      -- \`visits_spend_not_negative\` covers the writer that is not this app
+      -- (see \`src/db/user-schema.ts\`). Note that the server constraint has
+      -- no UPPER bound on purpose: the app caps input at $9,999.99, but a
+      -- ceiling in the database would turn one genuinely expensive meal into
+      -- a push that fails forever on a row that looks saved.
+      ALTER TABLE visits ADD COLUMN spend_cents INTEGER;
+    `);
+    version = 12;
+  }
+
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 
   // The catalog tables are NOT governed by the ladder above, and must not be.
@@ -458,6 +506,12 @@ export type Visit = {
   rating: number | null;
   would_return: number | null;
   party_size: number | null;
+  /**
+   * What it cost, in whole CENTS. Null means not recorded, which is different
+   * from free. Free to fill in — it is data entry, and nothing can derive
+   * what somebody paid. `src/lib/money.ts` owns every conversion.
+   */
+  spend_cents: number | null;
   note: string | null;
   /** JSON array. Premium. */
   dishes: string | null;

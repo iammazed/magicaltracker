@@ -22,6 +22,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useVisits } from '@/hooks/use-visits';
 import { tapSaved } from '@/lib/haptics';
 import { jsonList, todayISO } from '@/lib/local-db';
+import { parseMoney, spendInput } from '@/lib/money';
 import { importPhoto } from '@/lib/photos';
 
 /**
@@ -60,6 +61,16 @@ export default function LogVisitScreen() {
   const [partySize, setPartySize] = useState(
     existing?.party_size == null ? '' : String(existing.party_size),
   );
+  /**
+   * Held as the TEXT somebody typed, not as cents.
+   *
+   * Parsing on every keystroke and formatting back would fight the caret:
+   * typing "4" into an empty field becomes "$0.04" under a cap of two
+   * decimals, or "$4.00" with the cursor behind the decimal point, and either
+   * way the next digit lands in the wrong place. The string is the input and
+   * `parseMoney` runs once, on save.
+   */
+  const [spend, setSpend] = useState(() => spendInput(existing?.spend_cents));
   const [note, setNote] = useState(existing?.note ?? '');
   const [dishes, setDishes] = useState<string[]>(() => jsonList(existing?.dishes));
   const [dish, setDish] = useState('');
@@ -137,6 +148,10 @@ export default function LogVisitScreen() {
       rating,
       wouldReturn,
       partySize: partySize ? Number(partySize) : null,
+      // Free, and so it is on BOTH paths below without a premium check —
+      // unlike notes, dishes and photos. Recording what a meal cost is data
+      // entry, which this app never paywalls, and nothing can derive it.
+      spendCents: parseMoney(spend),
     };
 
     if (existing) {
@@ -260,24 +275,62 @@ export default function LogVisitScreen() {
           </ThemedText>
         </Field>
 
-        <Field label="Party size" hint="Optional">
-          <TextInput
-            value={partySize}
-            onChangeText={(t) => setPartySize(t.replace(/[^0-9]/g, ''))}
-            placeholder="2"
-            placeholderTextColor={theme.textFaint}
-            keyboardType="number-pad"
-            style={[
-              styles.input,
-              styles.small,
-              {
-                backgroundColor: theme.backgroundElement,
-                borderColor: theme.border,
-                color: theme.text,
-              },
-            ]}
-          />
-        </Field>
+        {/* Side by side because both are short numbers and neither deserves
+            a full row of its own on a form people fill in standing up. */}
+        <View style={styles.pair}>
+          <Field label="Party size" hint="Optional">
+            <TextInput
+              value={partySize}
+              onChangeText={(t) => setPartySize(t.replace(/[^0-9]/g, ''))}
+              placeholder="2"
+              placeholderTextColor={theme.textFaint}
+              keyboardType="number-pad"
+              style={[
+                styles.input,
+                styles.small,
+                {
+                  backgroundColor: theme.backgroundElement,
+                  borderColor: theme.border,
+                  color: theme.text,
+                },
+              ]}
+            />
+          </Field>
+
+          {/* Free, deliberately, and it sits above the gated fields rather
+              than among them so that nothing suggests otherwise. Disney
+              dining is expensive and a trip total is a number people want and
+              cannot easily get — it arrives on a room folio in a hundred
+              lines — but nothing can derive what somebody paid, so this field
+              is the only way the number can exist at all. Paywalling it would
+              paywall the data. */}
+          <Field label="What it cost" hint="Optional">
+            <View
+              style={[
+                styles.money,
+                { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+              ]}
+            >
+              <ThemedText type="small" themeColor="textFaint">$</ThemedText>
+              <TextInput
+                value={spend}
+                // Digits and at most one point. `decimal-pad` already offers
+                // the right keys on iOS, but a paste can carry anything and
+                // the parser should never be the only thing standing between
+                // a stray character and a stored figure.
+                onChangeText={(t) => {
+                  const cleaned = t.replace(/[^0-9.]/g, '');
+                  const [whole, ...rest] = cleaned.split('.');
+                  setSpend(rest.length ? `${whole}.${rest.join('').slice(0, 2)}` : whole);
+                }}
+                placeholder="0.00"
+                placeholderTextColor={theme.textFaint}
+                keyboardType="decimal-pad"
+                style={[styles.moneyInput, { color: theme.text }]}
+              />
+            </View>
+          </Field>
+        </View>
 
         {/* ── Premium depth ──────────────────────────────────────── */}
         <PremiumGate feature="notes">
@@ -487,6 +540,21 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   small: { width: 90 },
+  pair: { flexDirection: 'row', gap: Spacing.four },
+  // The dollar sign lives in the box rather than in the placeholder, so it
+  // stays visible once there is a number in the field and nobody has to
+  // decide whether to type one.
+  money: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: Spacing.three,
+    height: 44,
+    width: 130,
+    borderRadius: Radius.medium,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  moneyInput: { flex: 1, fontSize: 16, height: 44 },
   stars: { flexDirection: 'row', gap: Spacing.two },
   star: { fontSize: 32, lineHeight: 38 },
   choices: { flexDirection: 'row', gap: Spacing.two },

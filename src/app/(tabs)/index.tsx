@@ -11,6 +11,7 @@ import { Stamp } from '@/components/stamp';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TripPlanner } from '@/components/trip-planner';
+import { OnThisDay } from '@/components/on-this-day';
 import { Wordmark } from '@/components/wordmark';
 import { AreaTone, Radius, Spacing } from '@/constants/theme';
 import { useBottomInset } from '@/hooks/use-bottom-inset';
@@ -313,6 +314,17 @@ export default function HomeScreen() {
             </Pressable>
           )}
 
+          {/* ── The same day, some years ago ──────────────────────
+              Renders nothing on an ordinary day, which is most of them. It
+              sits below the countdown because a trip you are about to take
+              beats one you already took — but above everything else, because
+              for the eleven months when there is no countdown this is the
+              only thing on the screen that changed since last time.
+
+              See `onthisday.ts`: the anniversary is exact, so this is a
+              dozen days a year rather than a permanent fixture. */}
+          <OnThisDay />
+
           {/* ── Every other trip ───────────────────────────────────
               The hero shows one. This is the only place the rest exist. */}
           {otherTrips.upcoming.length > 0 || otherTrips.past.length > 0 ? (
@@ -404,7 +416,16 @@ export default function HomeScreen() {
                 </Section>
               ) : null}
 
-              <Section title="Recently logged">
+              {/* The four most recent entries, and the way into the full
+                  diary. This section WAS the only backward-looking thing in
+                  the app and it stopped at four rows with nothing saying
+                  there were more — so a year of logging had no reading at
+                  all beyond the stamps and the percentages. */}
+              <Section
+                title="Recently logged"
+                action="Journal"
+                onAction={() => router.push('/journal')}
+              >
                 {recent.map((r) => (
                   <View key={r.key} style={[styles.recentRow, { borderColor: theme.borderSoft }]}>
                     <View style={styles.recentMain}>
