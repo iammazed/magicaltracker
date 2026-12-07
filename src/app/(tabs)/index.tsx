@@ -142,14 +142,6 @@ export default function HomeScreen() {
     return [...done, ...close].slice(0, 10);
   }, [challenges]);
 
-  if (loading || tripsLoading || onboardingLoading) {
-    return (
-      <ThemedView style={styles.center}>
-        <ActivityIndicator color={theme.accent} />
-      </ThemedView>
-    );
-  }
-
   /**
    * Every trip except the one already filling the hero.
    *
@@ -161,6 +153,13 @@ export default function HomeScreen() {
    *
    * Upcoming first in date order, then past ones most-recent first, because
    * a finished trip is a record and an upcoming one is a plan.
+   *
+   * **Above the loading gate, which is not a style preference.** It sat below
+   * it, which made it a conditional hook: the first render returns the spinner
+   * after eight hooks and the next one asks for nine, and "Rendered more hooks
+   * than during the previous render" is a thrown error rather than a warning.
+   * Every hook in a component has to run on every render of it, so anything
+   * that returns early goes last.
    */
   const otherTrips = useMemo(() => {
     const rest = trips.filter((t) => t.id !== activeTrip?.id);
@@ -172,6 +171,14 @@ export default function HomeScreen() {
       .sort((a, b) => b.start_date.localeCompare(a.start_date));
     return { upcoming, past };
   }, [trips, activeTrip]);
+
+  if (loading || tripsLoading || onboardingLoading) {
+    return (
+      <ThemedView style={styles.center}>
+        <ActivityIndicator color={theme.accent} />
+      </ThemedView>
+    );
+  }
 
   const planned = activeTrip ? plansFor(activeTrip.id) : [];
   const booked = planned.filter((p) => p.booked).length;

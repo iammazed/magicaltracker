@@ -42,6 +42,8 @@ export type PremiumFeature =
   | 'photos'
   | 'trips'
   | 'nearby'
+  | 'suggestions'
+  | 'booking'
   | 'export';
 
 /** Shown on the paywall, and in the sentence that explains why it appeared. */
@@ -76,6 +78,35 @@ export const FEATURE_COPY: Record<PremiumFeature, { title: string; blurb: string
   nearby: {
     title: 'Near me',
     blurb: 'Sort the map and the list by how close you are standing right now.',
+  },
+  /**
+   * The one feature here that is worth something no competitor can match,
+   * because it is the only one built out of the user's OWN log. Everything
+   * else premium sells is depth and convenience; this sells the thing the
+   * free tier has spent a year filling in.
+   *
+   * It is not data entry and so it is not caught by the rule above. Logging a
+   * meal and rating it stay free forever — and have to, since they are what
+   * this reads.
+   */
+  suggestions: {
+    title: 'What to eat',
+    blurb:
+      'Fill an empty day with places you have not tried — picked from your own ratings and the stamps you are closest to.',
+  },
+  /**
+   * The WINDOW is premium; the tick is not.
+   *
+   * `trip_plans.booked` has always been free to toggle on the trip screen, and
+   * gating the thing that reads it would be paywalling data entry somebody is
+   * already doing — against the rule above, and a regression rather than an
+   * upgrade. What is sold here is knowing the date and the order: the
+   * countdown to the sixty-day mark and which tables to go for first.
+   */
+  booking: {
+    title: 'Booking day',
+    blurb:
+      'Know the morning your dining opens, and which tables to grab in the first five minutes.',
   },
   export: {
     title: 'Export',

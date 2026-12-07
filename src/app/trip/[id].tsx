@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { PremiumTeaser } from '@/components/premium-gate';
 import { SkyCard, Stars } from '@/components/sky-card';
 import { PlaceOnDay, TripDays } from '@/components/trip-days';
 import { ThemedText } from '@/components/themed-text';
@@ -9,12 +10,15 @@ import { ThemedView } from '@/components/themed-view';
 import { TimeField } from '@/components/time-field';
 import { TripStay } from '@/components/trip-stay';
 import { AreaTone, Radius, Spacing } from '@/constants/theme';
+import { usePremium } from '@/hooks/use-premium';
 import { useTheme } from '@/hooks/use-theme';
 import { daysUntil, tripStatus, useTrips } from '@/hooks/use-trips';
 import { useVenues } from '@/hooks/use-venues';
 import { useVisits } from '@/hooks/use-visits';
-import { datesBetween, formatRange } from '@/lib/calendar';
+import { BOOKING_OPENS_AT, bookingWindow } from '@/lib/booking';
+import { datesBetween, formatRange, formatShort } from '@/lib/calendar';
 import { formatCuisine } from '@/lib/labels';
+import { todayISO, type Trip } from '@/lib/local-db';
 
 export default function TripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -114,6 +118,51 @@ export default function TripScreen() {
             </ThemedText>
           </View>
         </SkyCard>
+
+        {/* ── Booking day ──────────────────────────────────────────
+            Above the day planner, and only while there is still something to
+            book. The sixty-day mark is the next DEADLINE on an upcoming trip
+            — it arrives months before the trip does and the tables are gone
+            in minutes — so it outranks the day-by-day shape of a week that is
+            still a year away. It removes itself once the trip is over, where
+            `BookingCard` returns null. */}
+        {status === 'past' ? null : (
+          <Section title="Booking day">
+            <BookingCard trip={trip} />
+          </Section>
+        )}
+
+        {/* ── The recap ────────────────────────────────────────────
+            Past trips only. A recap of a trip still in progress is a
+            half-finished one, and its share button would be inviting somebody
+            to post Tuesday. First on a finished trip, because it is the only
+            thing anybody opens a finished trip to look at. */}
+        {status === 'past' ? (
+          <Section title="Trip recap">
+            <Pressable
+              onPress={() => router.push({ pathname: '/recap', params: { id: trip.id } })}
+              accessibilityRole="button"
+              accessibilityLabel="See your recap of this trip"
+              style={({ pressed }) => [
+                styles.cta,
+                {
+                  backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement,
+                  borderColor: theme.gold,
+                },
+              ]}
+            >
+              <View style={styles.ctaMain}>
+                <ThemedText type="smallBold">See how the trip went</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Everywhere you ate, your best meal, and a card you can post.
+                </ThemedText>
+              </View>
+              <ThemedText type="small" style={{ color: theme.gold }}>
+                Open
+              </ThemedText>
+            </Pressable>
+          </Section>
+        ) : null}
 
         {/* ── Resort ───────────────────────────────────────────── */}
         {/* Before "Staying at", because the day-by-day shape of the trip
@@ -246,6 +295,67 @@ export default function TripScreen() {
   );
 }
 
+/**
+ * The countdown to the sixty-day mark, and the way in to the list.
+ *
+ * **Premium sells the window; the tick does not change hands.** A free user
+ * sees the teaser here and nothing else moves — `toggleBooked` is still on
+ * every row of the pool below, exactly as it has always been, because a
+ * booking tick is data entry and this codebase does not paywall that. What is
+ * behind the gate is knowing WHICH MORNING and in WHAT ORDER.
+ *
+ * Returns null once the trip is over. The parent already hides this for a
+ * past trip, so this is the same guard twice on purpose: a trip that ends
+ * today is "current" until midnight and there is nothing left to book on it.
+ */
+function BookingCard({ trip }: { trip: Trip }) {
+  const theme = useTheme();
+  const router = useRouter();
+  const { isPremium } = usePremium();
+  const { plansFor } = useTrips();
+
+  const w = bookingWindow(trip, todayISO());
+  if (w.state === 'over') return null;
+  if (!isPremium) return <PremiumTeaser feature="booking" />;
+
+  const plans = plansFor(trip.id);
+  const left = plans.filter((p) => !p.booked).length;
+
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/booking', params: { id: trip.id } })}
+      accessibilityRole="button"
+      accessibilityLabel={
+        w.state === 'waiting'
+          ? `Booking opens in ${w.inDays} days. Opens the booking list.`
+          : 'Booking is open. Opens the booking list.'
+      }
+      style={({ pressed }) => [
+        styles.cta,
+        {
+          backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement,
+          borderColor: theme.gold,
+        },
+      ]}
+    >
+      <View style={styles.ctaMain}>
+        <ThemedText type="smallBold">
+          {w.state === 'waiting'
+            ? `Dining opens in ${w.inDays} ${w.inDays === 1 ? 'day' : 'days'}`
+            : 'Dining is open to book'}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {formatShort(w.opensOn)} · {BOOKING_OPENS_AT}
+          {left ? `  ·  ${left} still to get` : plans.length ? '  ·  all booked' : ''}
+        </ThemedText>
+      </View>
+      <ThemedText type="small" style={{ color: theme.gold }}>
+        {left ? 'Plan it' : 'Open'}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
 function Section({
   title, action, onAction, children,
 }: { title: string; action?: string; onAction?: () => void; children: React.ReactNode }) {
@@ -316,6 +426,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.two, paddingVertical: 3,
     borderRadius: Radius.pill, borderWidth: StyleSheet.hairlineWidth,
   },
+  /** The same shape as the collapsed planner row on Home — gold-bordered,
+   *  text on the left, one word on the right — so "there is something to do
+   *  here" looks the same wherever it appears. */
+  cta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    padding: Spacing.three,
+    borderRadius: Radius.medium,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  ctaMain: { flex: 1, gap: 2 },
   sectionAction: {
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.one + 2,

@@ -157,6 +157,39 @@ export function datesBetween(start: string, end: string): string[] {
   return out;
 }
 
+/**
+ * `iso` moved by `days`, which may be negative.
+ *
+ * Here rather than in `booking.ts`, which is its only caller today, because
+ * this file's header is emphatic about where UTC date arithmetic lives: a
+ * second implementation of "a date, plus or minus some days" is a second
+ * place for the local-time slip to come back. Day arithmetic in UTC is exact
+ * — no zone ever has a 23-hour UTC day — which is what makes adding 86.4
+ * million milliseconds per day safe here and wrong in local time.
+ */
+export function shiftISO(iso: string, days: number): string {
+  const p = parseISO(iso);
+  if (!p) return iso;
+  const d = new Date(Date.UTC(p.year, p.month, p.day) + days * 86_400_000);
+  return toISO(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+}
+
+/**
+ * Whole days from `from` to `to`. Negative once `to` is in the past.
+ *
+ * `daysUntil` in `use-trips.tsx` is the same sum against today, and stays
+ * there because it reads the clock. This one takes both ends, which is what
+ * a booking date measured from a given day needs.
+ */
+export function daysBetween(from: string, to: string): number {
+  const a = parseISO(from);
+  const b = parseISO(to);
+  if (!a || !b) return 0;
+  return Math.round(
+    (Date.UTC(b.year, b.month, b.day) - Date.UTC(a.year, a.month, a.day)) / 86_400_000,
+  );
+}
+
 /* Moved here from `use-trips.tsx` on 2026-11-06. It is pure date arithmetic
    with no state and no React in it, and living in a hooks module meant that
    importing it pulled React Native in — which is what stopped `trip-share.ts`

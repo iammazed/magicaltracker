@@ -1,18 +1,30 @@
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
-import { PremiumGate } from '@/components/premium-gate';
+import { DaySuggestions } from '@/components/day-suggestions';
+import { PremiumGate, PremiumTeaser } from '@/components/premium-gate';
 import { ThemedText } from '@/components/themed-text';
 import { AreaTone, Radius, Spacing } from '@/constants/theme';
+import { usePassport } from '@/hooks/use-passport';
+import { usePremium } from '@/hooks/use-premium';
+import { useResorts } from '@/hooks/use-resorts';
 import { useTheme } from '@/hooks/use-theme';
 import { useTrips } from '@/hooks/use-trips';
 import { useAreas, useVenues } from '@/hooks/use-venues';
+import { useVisits } from '@/hooks/use-visits';
 import { TimeField } from '@/components/time-field';
 import { datesBetween } from '@/lib/calendar';
 import { isValidTime } from '@/lib/clock';
 import { characterDiningAt, characterLabel, mealAt } from '@/lib/meals';
-import type { DayKind, Trip, TripPlan } from '@/lib/local-db';
+import {
+  nudgesFrom,
+  suggestFor,
+  suggestWhere,
+  type Seen,
+  type Suggestion,
+} from '@/lib/suggest';
+import type { DayKind, Trip, TripDay, TripPlan } from '@/lib/local-db';
 
 /**
  * What you plan to be doing on each day of a trip.
@@ -108,9 +120,13 @@ const dayAreas = <T extends { kind: string }>(areas: T[]) =>
 export function TripDays({ trip }: { trip: Trip }) {
   const theme = useTheme();
   const router = useRouter();
-  const { daysFor, plansFor, setDay, setPlanDay, setReservationTime } = useTrips();
+  const { days, plansFor, setDay, setPlanDay, setReservationTime, addPlan } = useTrips();
   const { data: areas } = useAreas();
   const { data: venues } = useVenues();
+  const { data: resorts } = useResorts();
+  const { byVenue } = useVisits();
+  const { challenges } = usePassport();
+  const { isPremium } = usePremium();
   const [editing, setEditing] = useState<string | null>(null);
 
   // Memoised so it is one stable array: `mealsByDay` depends on it, and a
@@ -119,7 +135,17 @@ export function TripDays({ trip }: { trip: Trip }) {
     () => datesBetween(trip.start_date, trip.end_date).slice(0, MAX_ROWS),
     [trip.start_date, trip.end_date],
   );
-  const stored = daysFor(trip.id);
+  /**
+   * Memoised, where it used to be a fresh `daysFor(trip.id)` Map on every
+   * render. `suggestionsByDay` below depends on it, and an unstable Map as a
+   * dependency means that memo recomputes a trip's worth of suggestions on
+   * every keystroke in the note field.
+   */
+  const stored = useMemo(() => {
+    const map = new Map<string, TripDay>();
+    for (const d of days) if (d.trip_id === trip.id) map.set(d.day, d);
+    return map;
+  }, [days, trip.id]);
   // Every area, not just the offerable ones: a day stored against a resort
   // area before they were withdrawn still has to render with its name.
   const areaName = new Map(areas.map((a) => [a.id, a.name]));
@@ -164,8 +190,123 @@ export function TripDays({ trip }: { trip: Trip }) {
     return map;
   }, [plansFor, trip.id, dates]);
 
+  /**
+   * Which resort you are sleeping at on a given night.
+   *
+   * A split stay means the answer changes mid-trip, and the changeover date is
+   * the day you check IN to the second resort — so `>=` rather than `>`. It
+   * matters for suggestions because a resort day at the Polynesian and a
+   * resort day at Animal Kingdom Lodge have nothing in common.
+   */
+  const resortOn = useCallback(
+    (date: string) => {
+      if (trip.resort_id_2 && trip.resort_switch_on && date >= trip.resort_switch_on) {
+        return trip.resort_id_2;
+      }
+      return trip.resort_id;
+    },
+    [trip.resort_id, trip.resort_id_2, trip.resort_switch_on],
+  );
+
+  const resortAreaById = useMemo(
+    () => new Map(resorts.map((r) => [r.id, r.area_id])),
+    [resorts],
+  );
+
+  const whereFor = useCallback(
+    (date: string) => {
+      const row = stored.get(date);
+      const resortId = resortOn(date);
+      return suggestWhere({
+        areaId: row?.area_id ?? null,
+        kind: row?.kind ?? null,
+        resortId,
+        resortAreaId: resortId ? resortAreaById.get(resortId) ?? null : null,
+      });
+    },
+    [stored, resortOn, resortAreaById],
+  );
+
+  /**
+   * Three ideas for each day that has none, computed for the whole trip at
+   * once.
+   *
+   * **In one pass, because the days have to see each other.** Suggesting a day
+   * at a time would offer the same restaurant on Monday, Tuesday and
+   * Wednesday — every one of them is the best answer to the same question, and
+   * three identical cards read as the app being broken rather than confident.
+   * Walking the dates in order and feeding each day's picks into the next
+   * day's exclusion set gives a trip's worth of distinct ideas, and does it in
+   * the order somebody reads them.
+   *
+   * `meal` is null throughout: suggestions only appear on a day with no meals
+   * on it, so there is never a reservation time to read one off. It stays a
+   * parameter of `suggestFor` for the day a single empty SLOT gets its own.
+   *
+   * Skipped entirely for a free user — the paid path is the only one that
+   * renders this, and computing it anyway would cost a scan of 401 venues per
+   * day on every render of the screen.
+   */
+  const suggestionsByDay = useMemo(() => {
+    const map = new Map<string, Suggestion[]>();
+    if (!isPremium) return map;
+
+    const nudges = nudgesFrom(challenges);
+    const visited = new Map<string, Seen>();
+    for (const [id, summary] of byVenue) {
+      visited.set(id, { rating: summary.latest?.rating ?? null });
+    }
+    // Everything already on the trip, so nothing is suggested twice and
+    // nothing already planned for Friday turns up as an idea for Tuesday.
+    const exclude = new Set(plansFor(trip.id).map((p) => p.venue_id));
+
+    for (const date of dates) {
+      if ((mealsByDay.get(date) ?? []).length > 0) continue;
+      const picks = suggestFor({
+        venues,
+        where: whereFor(date),
+        meal: null,
+        visited,
+        exclude,
+        nudges,
+      });
+      if (picks.length === 0) continue;
+      for (const p of picks) exclude.add(p.venue.id);
+      map.set(date, picks);
+    }
+    return map;
+  }, [
+    isPremium,
+    challenges,
+    byVenue,
+    plansFor,
+    trip.id,
+    dates,
+    mealsByDay,
+    venues,
+    whereFor,
+  ]);
+
+  /**
+   * Whether a free user is shown the pitch, and it is asked of the trip
+   * rather than of a day.
+   *
+   * One teaser above the list, never one per day card: ten identical gold
+   * boxes down a trip screen is not an upgrade prompt, it is a wall. And only
+   * when the trip has somewhere the feature would actually have spoken —
+   * teasing a feature on a trip with no days filled in would promise
+   * suggestions that premium would not produce either.
+   */
+  const teaseSuggestions = useMemo(() => {
+    if (isPremium) return false;
+    return dates.some(
+      (date) => (mealsByDay.get(date) ?? []).length === 0 && whereFor(date) !== null,
+    );
+  }, [isPremium, dates, mealsByDay, whereFor]);
+
   return (
     <View style={styles.list}>
+      {teaseSuggestions ? <PremiumTeaser feature="suggestions" /> : null}
       {dates.map((date, i) => {
         const row = stored.get(date);
         const spec = row?.kind ? kindSpec(row.kind) : undefined;
@@ -320,6 +461,15 @@ export function TripDays({ trip }: { trip: Trip }) {
                   </ThemedText>
                 </Pressable>
               </View>
+
+              {/* Below "+ Add a restaurant" rather than above it. The full
+                  list is the thing somebody came here for and has to stay in
+                  the same place on every card; the ideas are the shortcut,
+                  and a shortcut belongs after the road it skips. */}
+              <DaySuggestions
+                suggestions={suggestionsByDay.get(date) ?? []}
+                onAdd={(venueId) => void addPlan(trip.id, venueId, date)}
+              />
             </View>
           </View>
         );

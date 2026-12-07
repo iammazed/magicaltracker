@@ -2572,6 +2572,252 @@ A reading lives in memory for the session only — never SQLite, never synced, d
 is killed — which is why turning the sort off does not forget it. `forget()` exists for the case
 where somebody wants it gone.
 
+## The three features of 2026-12-06
+
+Asked for as "what would make the app better than the rest". The answer that mattered was that
+the app had a year's worth of somebody's own ratings and only ever pointed it BACKWARDS, into
+percentages and medals. All three of these point it forwards.
+
+| | Where | Gate |
+|---|---|---|
+| **Suggestions** | a day card with nothing on it | premium — `suggestions` |
+| **Booking day** | the trip screen, and `/booking` | premium — `booking` |
+| **Trip recap** | a past trip, and `/recap` | **free, permanently** |
+
+Two premium and one free, and the split is not arbitrary. Both paid features sell **planning**,
+which is the "depth and convenience" the premium rule already names. The recap is a **keepsake**,
+and the share card's reasoning applies to it unchanged: a card behind the paywall is only ever
+posted by people who already paid, which is the one place a gate costs more than it earns.
+
+All three are built on columns the catalog and the log already carry. **No new tables, no new
+columns, no migration, no native dependency** — so all of it ships over the air.
+
+### Suggestions: the one thing a competitor cannot copy
+
+`src/lib/suggest.ts`, rendered by `src/components/day-suggestions.tsx`, wired into each day card
+in `trip-days.tsx`.
+
+Disney's own app knows where every restaurant is and what is on the menu. It does not know that
+you rated Via Napoli a five in 2024, that you have never set foot in Spice Road Table, or that
+you are two pavilions short of a stamp. That is the whole moat, and it is data rather than code.
+
+**Every suggestion carries exactly one reason, and that is the product.** A row that says
+"Garden Grill" is a name somebody now has to research; a row that says `2 to go · Drinking Around
+the World` is an argument. Each candidate is scored on several grounds, the strongest wins, and
+that one is the sentence shown — never a blend, never a score, never "recommended for you", which
+is the phrasing that makes people distrust recommendations in the first place.
+
+The five reasons, in the order they outrank each other:
+
+| reason | when | reads as |
+|---|---|---|
+| `stamp` | a step in a started challenge within `NUDGE_MAX_TO_GO` | `2 to go · EPCOT` |
+| `loved` | visited, most recent rating 4 or 5 | `you rated this 5` |
+| `characters` | `characterDiningAt` says yes for this meal | `character breakfast` |
+| `new` | never visited, reservations recommended | `never tried · signature` |
+| `walkup` | never visited, no reservation needed | `never tried · no reservation needed` |
+
+**Selection is not the same as ranking, and that is the part worth reading twice.** Taking the top
+three by score reliably produced three rows that all said "never tried", because that is the
+commonest fact about a catalog of 401 places. So the picker prefers a suggestion whose reason has
+not been used yet and only falls back to raw score when it runs out of kinds. Three rows reading
+"2 to go", "character breakfast" and "never tried · signature" are three arguments; three
+identical rows are one.
+
+**A place you rated 3 or below is never suggested.** Proposing somewhere you told the app you did
+not like is worse than proposing nothing — it is the app forgetting what you said. A visit with no
+rating is also not suggested, because "it was fine" is not a reason to spend one of five dinners.
+
+**`walkup` deliberately outscores plain `new`.** On a day with nothing booked, somewhere you can
+simply walk into is the suggestion that can still be acted on; a signature restaurant sixty days
+out is a different kind of answer. A signature you have never tried beats both, because it is the
+meal somebody remembers.
+
+**Only days with no meals on them, and that is the feature rather than a limitation.** A ten-night
+trip with three suggestions under every day card is thirty rows of restaurant nobody asked for,
+and it would push the day planner — which exists to show the shape of a trip — off the screen.
+Shown only where the gap is, the block appears exactly where the question is and disappears as the
+trip fills in. It does NOT try to work out which meal is missing: without a time on every row
+there is no way to know that lunch is spoken for and dinner is not, and guessing would put
+"ideas" under a day that is already settled.
+
+**Suggestions for the whole trip are computed in one pass, because the days have to see each
+other.** Day-at-a-time would offer the same restaurant on Monday, Tuesday and Wednesday — each is
+the best answer to the same question — and three identical cards read as the app being broken
+rather than confident. `suggestionsByDay` walks the dates in order and feeds each day's picks into
+the next day's exclusion set, along with everything already on the trip.
+
+**Only `restaurant` and `lounge`.** The catalog carries 94 kiosks, 40 snack windows, 2 carts and 5
+food trucks against 161 restaurants, and nobody schedules a popcorn stand. Lounges stay in because
+Trader Sam's is a lounge and is one of the best answers this will ever give on a resort day.
+
+**Only `status === 'open'`.** `seasonal` is excluded rather than demoted because the catalog
+records THAT a venue is seasonal and not WHICH season, so there is no way to tell whether it is
+open during the trip being planned.
+
+**Where a day searches** comes from `suggestWhere`, and returning null is the whole guard against
+noise: a park day searches that park, a resort day and a travel day search the resort's own area
+with the resort's own restaurants preferred, and a rest day or an undecided day gets **nothing**.
+An undecided day getting nothing matters — guessing from the trip's resort would propose the same
+three resort restaurants on every blank day of the trip.
+
+**Stamp nudges come only from challenges somebody has STARTED** (`earned > 0`). A nudge means "you
+are part way through this", and a four-step challenge at zero would announce itself to a brand-new
+user three times a day about stamps they have never heard of. `NUDGE_MAX_TO_GO` is 8, which is
+where the named challenges live — Drinking Around the World is eleven pavilions, so it starts
+speaking up once three are done — and which excludes the long coverage grinds the passport's own
+notes describe.
+
+**`meal` is always null from the only caller**, because a day with no meals has no reservation time
+to read one off. It stays a parameter of `suggestFor` for the day a single empty SLOT gets its own
+suggestions, and it is tested at all four values.
+
+Free users get **one** teaser above the day list, never one per day card — ten identical gold
+boxes down a trip screen is not an upgrade prompt, it is a wall — and only when the trip has a day
+the feature would actually have spoken about. `suggestionsByDay` returns empty immediately for a
+free user rather than computing a scan of 401 venues per day that nothing will render.
+
+### Booking day: sixty days, 6am Eastern
+
+`src/lib/booking.ts`, with `src/app/booking.tsx` and a `BookingCard` on the trip screen.
+
+**The most stressful date in planning a Walt Disney World trip, and the app had no word for it.**
+The trip knew its start date, every planned meal knew whether it was booked, and nothing joined
+the two. The sum is trivial; not doing it was the gap.
+
+Three constants, and they are Disney's policy rather than ours:
+
+```
+BOOKING_WINDOW_DAYS = 60     // dining opens this far ahead
+BOOKING_OPENS_AT = '6:00am ET'
+RESORT_STAY_DAYS = 10        // a resort guest books this much at once
+```
+
+**They are policy, not catalog.** The catalog rule — never type a row from memory, open
+disneyworld.com and read it — is about the 401 places and their coordinates. These three are the
+booking rules themselves, named and isolated in one file precisely so they can be checked against
+Disney's planning pages in one place instead of being spread as magic numbers through a screen.
+**Worth re-reading before launch**, and if Disney moves the window it is one edit here.
+
+`BOOKING_OPENS_AT` is **printed and never computed against**. The app does not model Eastern time
+and has no business pretending to; the user sets their own alarm.
+
+Two rules, and which one applies depends on whether the trip has a resort:
+
+- **A resort on the trip** means the whole stay opens at once, sixty days before CHECK-IN. Past
+  ten days it needs two mornings, which is what `tailFrom` is for.
+- **No resort** means each day opens on its own date, so the trip screen says when the first day
+  opens and when the last one does.
+
+A trip with no resort chosen is treated as off-site, which is the conservative direction: being
+told to come back on a morning you did not need to is a nuisance, and missing the one morning that
+mattered is a week of counter service. A **split stay needs no special case** — both halves are
+Disney resorts and the window is measured from check-in either way.
+
+**The order is a priority, not a prediction.** There is no availability feed behind this and there
+is not going to be. `bookingDifficulty` scores off `is_signature`, the character-dining flags,
+`reservations_recommended` and `price_tier`, which is enough to say "go for Cinderella's Royal
+Table before Via Napoli" and nowhere near enough to say whether either has a table at seven. The
+screen says so in as many words, because a priority list that reads as a promise is worse than no
+list. Price breaks a tie inside a tier as a fact rather than a judgement: of two restaurants that
+both merely recommend a reservation, the expensive one has fewer tables.
+
+**Walk-ups are a separate group, not the bottom of the list.** Being told that four of your nine
+places need no booking at all is worth as much at 6am as being told which one to get first.
+**Booked things leave the queue entirely** rather than sorting to the bottom of it — a list whose
+first two rows are already done is a list somebody has to read past every time they come back.
+
+**The window is premium and the tick is not, and the distinction is the whole gate.**
+`trip_plans.booked` has always been free to toggle on the trip screen. Gating a screen that writes
+the same column would be paywalling data entry somebody is already doing, which the premium rule
+forbids outright. What is sold is knowing WHICH MORNING and in WHAT ORDER. The pill is on the
+booking screen too, because having to leave the list to record what you just got would be absurd —
+a free user simply reaches it on the trip screen instead, exactly as before. The screen is gated
+AND guarded: nothing routes there without premium, and it renders the pitch rather than bouncing,
+because a screen that closes itself is indistinguishable from a crash.
+
+**Above the day planner on an upcoming trip.** The sixty-day mark arrives months before the trip
+does and the tables are gone in minutes, so it outranks the day-by-day shape of a week that is
+still a year away. It removes itself once the trip is over.
+
+### Trip recap: the end of a trip is worth more than the word "Complete"
+
+`src/lib/recap.ts`, `src/components/recap-card.tsx`, `src/app/recap.tsx`.
+
+The app marked the beginning of a trip and not the end of one. There is a countdown, a day planner
+and now a booking list, and then the last day passes and the trip card says "Complete" — at
+precisely the moment somebody is on a plane home with a week of meals logged and something to say
+about it. That is also the one time in the year people post about Disney.
+
+**Free, permanently, and that is arithmetic rather than generosity.** See `share.tsx`: the card is
+the only organic acquisition channel the app has, and behind the paywall it is only ever posted by
+people who already paid. The recap is the same card at the better moment, so it gets the same
+answer.
+
+**Past trips only.** A recap of a trip still in progress is a half-finished one, and its share
+button would be inviting somebody to post Tuesday. The trip screen only offers it once the end
+date has passed, and the screen says so itself rather than rendering a partial card, so a
+hand-typed URL cannot produce a misleading image either.
+
+**A visit only counts toward a trip when its date is real.** Onboarding backfills carry today as a
+placeholder with `date_exact = 0` — "I have eaten here, I could not tell you when". Somebody who
+onboards during a trip would otherwise have every place they have ever eaten folded into that
+trip, and a recap claiming forty meals in a week is not a keepsake, it is a bug people screenshot.
+The same guard runs on both sides of the "first time" comparison, so a placeholder can neither
+claim a first nor steal one from the trip that actually earned it.
+
+**"First time" is computed over the whole log, not the trip.** It means the first time ever, which
+is the thing worth printing; a venue's earliest real-dated visit falling inside the trip is the
+test.
+
+**Logged stays win; the trip's own resorts are the fallback.** A stay is the recorded fact and is
+what the passport counts, but plenty of people fill in the trip's resort and never log the stay
+separately, and a recap saying you slept nowhere on a trip whose resort is on the screen above
+reads as the app having lost something.
+
+**Steps, never miles.** The Steps section above is emphatic and it applies here: a stride estimate
+guessed from height is wrong by a wide margin for most people, and "41.2 miles" on an image
+somebody has posted publicly invites an argument the app cannot win. `shortCount` renders 128,400
+as `128k`, because the figure boxes are a quarter of a square card and the precise number is not
+what anybody is showing off. Steps come back zero whenever they cannot be known — no pedometer,
+motion access declined, or simply a different phone, since `step_days` is local-only on purpose —
+and `recapFigures` drops the figure rather than printing a zero, which would read as a failure
+rather than an absence.
+
+**The figures are fixed, not chosen.** The lifetime card lets people pick their three because
+which number they are proud of is not something a component can know. A recap is not the same
+object: it describes one week, nobody has a favourite statistic about a week they have just had,
+and a chooser would be a decision imposed between the trip ending and the thing being posted. So
+the order is fixed — meals, nights, first times, parks, steps, areas — and the only variation is
+dropping what did not happen. Meals and nights always appear, so the layout always holds.
+
+**The card carries the trip's name and dates, which is the one place it says more than the
+passport card does.** That card shows "no place, no date, no rating" because it is designed to be
+posted publicly. The exception here is narrow and deliberate: the name is a string the person
+typed themselves, the dates are the trip they are posting about, and a recap of an unnamed week in
+no particular month is not a recap. It still carries **no venue names, no ratings and no
+photographs** — "best meal of the trip: Space 220" belongs on the screen, where the only person
+reading it is the person who ate there.
+
+**Figures two by two rather than a row of four.** The passport card's ring is a fraction of a
+fixed whole and the point is how much of it you have eaten; a trip has no denominator — nineteen
+meals in five nights is not nineteen out of anything. So the middle is the trip itself and the
+numbers sit under it in rows of two, which fills a square without any of them shrinking. Three
+figures leave one centred on the second row, which reads as a deliberate shape where three across
+a square do not.
+
+### One thing fixed on the way past
+
+`src/app/(tabs)/index.tsx` had `otherTrips` as a `useMemo` BELOW the loading gate, which made it a
+conditional hook: the first render returns the spinner after eight hooks and the next one asks for
+nine, and "Rendered more hooks than during the previous render" is a thrown error rather than a
+warning. Moved above the gate. **It was never going to be caught automatically, because there is no
+`eslint.config.js` in this project** — `npx eslint` fails with "couldn't find an eslint config
+file", so `react-hooks/rules-of-hooks` has never run over this codebase. Anything that returns
+early goes last; worth a look by hand when adding one.
+
+---
+
 ## Settings is a grouped list, and it was the same complaint
 
 Reported on 2026-12-01 — "a lot there ... overwhelming and hard to find exactly what you are
