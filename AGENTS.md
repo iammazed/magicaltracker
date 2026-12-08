@@ -2963,6 +2963,25 @@ single resort — that output is the one place the hotel is read by somebody oth
 who typed it, and a travelling companion scanning for which bed they are in is most of why an
 itinerary gets opened.
 
+### Three states, and every screen that names the hotel has to read all three
+
+A trip names one of the 35, names somewhere the catalog has never heard of, or has nowhere decided
+yet. The third is not the same as the second, and a branch written as
+`resort_id ? name : 'No resort chosen yet'` collapses the middle one into the last — which is
+exactly what the home screen's countdown hero did for a day after `stay_other` shipped, so a trip
+with a typed hotel on it reported no hotel on the first screen of the app.
+
+**The precedence is fixed, and `src/lib/trip-share.ts` is the reference copy:** the catalog row
+wins, the typed name is the fallback, and undecided says so in words. The audit is one grep for
+`resort_id` over `src/`, reading every hit that is about a TRIP rather than a venue or a stay.
+When that was run, the only other candidates were all correct for their own reasons:
+`trip-days.resortOn` returns null for a typed stay because a non-catalog hotel has no area and no
+venues to suggest, `recap.ts` counts catalog resorts by design, and the CSV export does not
+include trips at all.
+
+**Say "hotel" and not "resort" in the undecided copy.** A resort is one of 35 rows; the answer
+need not be one, and the word that covers both is the one that cannot be wrong.
+
 ### The rule is free; the morning is premium
 
 The booking screen is premium, which meant a free user saw a gold teaser headed "Booking day" and
@@ -3005,10 +3024,69 @@ and the question is worth an answer because treating them as `other` under-serve
 hotels. It cannot be settled from Disney's dining FAQ; it needs either a hotel's own page or a
 booking attempt. Until then `other` is the safe direction and the reason is recorded above.
 
-**Nothing offers a typed stay at trip CREATION.** `TripPlanner` still searches the catalog only,
-so a trip to a rental is created with no stay and gets one from the trip screen afterwards. That
-is a two-tap gap rather than a dead end, and `addTrip` deliberately did not grow an unused
-parameter for it.
+### A typed stay at trip creation, and the offer that appears only when it is needed
+
+Closed on 2026-12-08. `TripPlanner` searched the catalog only, so a trip to a rental was created
+with no stay and had to get one from the trip screen afterwards — a two-tap gap, and the planner
+is on the home screen and is where a hotel is actually chosen, so it was most of the feature
+missing rather than a rough edge.
+
+**The offer appears when the catalog comes back empty, not as a row of its own.** The sheet in
+`trip-stay.tsx` puts the way out below the list; the planner has no list, it has a search box
+that reveals up to five matches, so the equivalent is a `Stay at “Hilton Bonnet Creek”` row that
+shows up exactly when nothing matched. That is the moment somebody staying off-property finds out
+the app can hold it, and it costs nothing to everybody who did not need it. The placeholder now
+reads `Search resorts, or type any hotel`, so the capability is legible before the search fails
+rather than only after.
+
+**It is keyed on the FOLDED query, so punctuation is never offered as a hotel name.**
+`foldForSearch` drops everything that is not a letter or a digit, so an empty fold means there is
+nothing searchable in the box to be missing from the catalog. The raw trimmed text is what gets
+stored, keeping the spaces and apostrophes somebody actually wrote.
+
+**Showing it beside real matches was rejected.** A typed “Poly” sitting next to the row for the
+Polynesian invites the wrong one: a catalog row carries a tier, an area and a booking rule that
+free text cannot, and a trip at a resort recorded as free text is one the passport cannot count.
+
+**`addTrip` enforces the mutual exclusivity at the WRITE, not in the form.** `setDay`'s rule, and
+the server CHECK is why: `trips_one_place_to_sleep` refuses a row naming both a resort and a
+typed stay, and **a rejected push is invisible** — the trip looks saved and silently never leaves
+the device. A catalog row wins because it is the more specific answer, and the typed name is
+cleaned exactly as `setStayOther` cleans it: trimmed, capped at `STAY_OTHER_MAX`, NULL when
+blank. The form already makes both-at-once unreachable; the guard is there for the second caller.
+
+**The planner does not restate the booking rule.** `TripStay` states it on the trip screen, which
+this form pushes to a second after saving, so repeating it here would be the app telling you the
+same thing twice before you had finished reading it once. The card carries the one fact with a
+consequence attached — `Not a Disney Resort hotel` — and the rule follows on the next screen.
+
+**The rule is one function, `onePlaceToSleep` in `src/lib/booking.ts`, and that is what makes it
+testable.** It started as a branch inside `addTrip` and the guard below transcribed it — which is
+the copied-test fault recorded against the step-window tests, and it would have passed through any
+edit to the original. It is now imported by the writer and by the guard, so changing the rule
+changes what is tested. `STAY_OTHER_MAX` and `cleanStayOther` moved to the same file for the same
+reason, out of `use-trips.tsx`, because a `.tsx` hook module cannot be imported headlessly —
+`datesBetween`'s reason exactly.
+
+**`scripts/check-add-trip.ts` is the guard, run with `npx tsx ./scripts/check-add-trip.ts` and
+NOT an npm script** — see the orphaning rule; a key in `scripts` would move the fingerprint. It
+builds `trips` from the real base DDL plus every real `ALTER`, lifts the INSERT out of
+`use-trips.tsx` by pattern, and runs nine assertions through `node:sqlite`, ending with a query
+asserting no row it wrote could be refused by `trips_one_place_to_sleep`.
+
+**It is the first `.ts` file in `scripts/`, and that cost a line of `tsconfig.json`.** Everything
+else in there is `.mjs`, which `tsc` ignores; a `.ts` script is picked up by `include` and then
+fails on `node:sqlite` because the app's tsconfig carries no Node types — correctly, since
+`@types/node` in a React Native compile brings its own `setTimeout` and friends into global
+scope. So `scripts` is excluded. The cost is that this guard is not itself typechecked, which is
+the right side of the trade: `tsx` transpiles without checking anyway, and the assertions fail
+loudly. Do not answer this by installing `@types/node`.
+
+**It was mutation-tested, which is the only way to know a guard works.** Making the typed stay win
+over the catalog row fails 1; storing `''` instead of NULL for a blank fails 2, including the
+undecided case, because an empty string reads as truthy and would hand an undecided trip the
+rolling window; and dropping `stay_other` from the column list fails with
+`10 values for 9 columns` — the exact mismatch `tsc` exits 0 on.
 
 ## Looking backwards: spend, anniversaries and the diary
 

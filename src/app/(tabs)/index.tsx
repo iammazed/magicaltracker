@@ -260,10 +260,20 @@ export default function HomeScreen() {
                   <ThemedText style={styles.heroMeta}>
                     {formatRange(activeTrip.start_date, activeTrip.end_date)}
                   </ThemedText>
+                  {/* Three states, not two. A trip can name one of our 35
+                      resorts, name somewhere the catalog has never heard of,
+                      or have nowhere decided yet — and reading only
+                      `resort_id` collapsed the middle one into the last, so a
+                      trip with a typed hotel on it said "No resort chosen
+                      yet" on the first screen of the app. Same precedence as
+                      `trip-share.ts`: the catalog row wins, the typed name is
+                      the fallback, and undecided says so. The word is "hotel"
+                      rather than "resort" because the answer need not be
+                      one. */}
                   <ThemedText style={styles.heroMeta}>
                     {activeTrip.resort_id
                       ? resortName[activeTrip.resort_id] ?? 'Resort chosen'
-                      : 'No resort chosen yet'}
+                      : activeTrip.stay_other ?? 'No hotel chosen yet'}
                     {planned.length
                       ? `  ·  ${booked}/${planned.length} dining booked`
                       : '  ·  nothing planned yet'}

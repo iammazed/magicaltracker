@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 
+import { cleanStayOther, onePlaceToSleep } from '@/lib/booking';
 import {
   todayISO,
   type DayKind,
@@ -15,18 +16,6 @@ import {
   type TripDay,
   type TripPlan,
 } from '@/lib/local-db';
-
-/**
- * The longest name we keep for a stay that is not in the catalog.
- *
- * Capped on the CLIENT and nowhere else, which is the lesson `spend_cents`
- * paid for: a CHECK in Postgres on something somebody typed turns one long
- * hotel name into a row that looks saved on the phone and is rejected on
- * every push for the rest of its life. 80 characters fits every real hotel
- * name — "Signia by Hilton Orlando Bonnet Creek" is 37 — and the field is
- * one line, so it is a limit nobody meets by accident.
- */
-export const STAY_OTHER_MAX = 80;
 
 /**
  * Trips and the planning list.
@@ -97,18 +86,28 @@ function useTripsStore() {
       startDate: string;
       endDate: string;
       resortId?: string | null;
+      /**
+       * Somewhere the catalog has never heard of — an off-property hotel, a
+       * rental, a spare room. Mutually exclusive with `resortId`; see the
+       * guard below, which enforces that here rather than trusting the form.
+       */
+      stayOther?: string | null;
     }) => {
       const now = new Date().toISOString();
       const id = uuid();
+      // One shared rule rather than a branch repeated at each write; see
+       // `onePlaceToSleep`, which the headless guard imports too.
+      const { resortId, stayOther } = onePlaceToSleep(input);
       await db.runAsync(
-        `INSERT INTO trips (id, name, start_date, end_date, resort_id, note,
+        `INSERT INTO trips (id, name, start_date, end_date, resort_id, stay_other, note,
                             created_at, updated_at, synced_at)
-         VALUES (?, ?, ?, ?, ?, NULL, ?, ?, NULL)`,
+         VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, NULL)`,
         id,
         input.name,
         input.startDate,
         input.endDate,
-        input.resortId ?? null,
+        resortId,
+        stayOther,
         now,
         now,
       );
@@ -195,7 +194,7 @@ function useTripsStore() {
    */
   const setStayOther = useCallback(
     async (tripId: string, name: string | null) => {
-      const clean = (name ?? '').trim().slice(0, STAY_OTHER_MAX) || null;
+      const clean = cleanStayOther(name);
       const now = new Date().toISOString();
       await db.runAsync(
         `UPDATE trips

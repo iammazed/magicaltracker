@@ -80,6 +80,55 @@ export const RESORT_STAY_DAYS = 10;
  * with nowhere to sleep recorded yet, and it is treated exactly as `other`
  * because that is the conservative shape (below).
  */
+/**
+ * The longest name we keep for a stay that is not in the catalog.
+ *
+ * Capped on the CLIENT and nowhere else, which is the lesson `spend_cents`
+ * paid for: a CHECK in Postgres on something somebody typed turns one long
+ * hotel name into a row that looks saved on the phone and is rejected on
+ * every push for the rest of its life. 80 characters fits every real hotel
+ * name — "Signia by Hilton Orlando Bonnet Creek" is 37 — and the field is
+ * one line, so it is a limit nobody meets by accident.
+ *
+ * It lives here rather than in `use-trips.tsx` so that the rule below can be
+ * pure and therefore testable outside React, for `datesBetween`'s reason.
+ */
+export const STAY_OTHER_MAX = 80;
+
+/**
+ * A typed stay as it is stored: trimmed, capped, and NULL when blank.
+ *
+ * NULL rather than `''` because the two are not the same claim — an empty
+ * string is a hotel whose name is nothing, and `stayKind` reads any truthy
+ * value as "somewhere that is not ours". An empty string would make an
+ * undecided trip report a non-Disney hotel and hand it the rolling window.
+ */
+export function cleanStayOther(name: string | null | undefined): string | null {
+  return (name ?? '').trim().slice(0, STAY_OTHER_MAX) || null;
+}
+
+/**
+ * The one place to sleep a trip row is allowed to name.
+ *
+ * `trips_one_place_to_sleep` refuses a row carrying both a resort and a typed
+ * stay, and **a rejected push is invisible** — the trip looks saved on the
+ * phone and silently never reaches the server. So this resolves the pair
+ * rather than trusting whoever called: a catalog row wins, because it is the
+ * more specific answer and the only one that carries a tier, an area and a
+ * booking rule. `setDay` settled the same question the same way.
+ *
+ * Every writer of these two columns goes through here, and so does the guard
+ * in `scripts/check-add-trip.ts` — which is the point of it being a
+ * function rather than a branch repeated at each write.
+ */
+export function onePlaceToSleep(input: {
+  resortId?: string | null;
+  stayOther?: string | null;
+}): { resortId: string | null; stayOther: string | null } {
+  const resortId = input.resortId ?? null;
+  return { resortId, stayOther: resortId ? null : cleanStayOther(input.stayOther) };
+}
+
 export type StayKind = 'disney-resort' | 'other' | 'undecided';
 
 /**

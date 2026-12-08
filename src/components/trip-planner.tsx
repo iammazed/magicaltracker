@@ -10,6 +10,7 @@ import { TIER_LABEL, useResorts } from '@/hooks/use-resorts';
 import { FREE_TRIP_LIMIT, usePremium } from '@/hooks/use-premium';
 import { useTheme } from '@/hooks/use-theme';
 import { useTrips } from '@/hooks/use-trips';
+import { STAY_OTHER_MAX } from '@/lib/booking';
 import { nightsBetween } from '@/lib/calendar';
 import { todayISO } from '@/lib/local-db';
 import { foldForSearch } from '@/lib/search';
@@ -61,6 +62,14 @@ export function TripPlanner({
   const [end, setEnd] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [resortId, setResortId] = useState<string | null>(null);
+  /**
+   * A hotel the catalog has never heard of, typed into the search box.
+   *
+   * Held separately from `resortId` and never both at once — the server
+   * CHECK refuses a row naming both, and `addTrip` enforces it again at the
+   * write. Null is the ordinary state: almost every trip is one of the 35.
+   */
+  const [stayOther, setStayOther] = useState<string | null>(null);
   const [resortSearch, setResortSearch] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -93,6 +102,27 @@ export function TripPlanner({
     ? resorts.filter((r) => foldForSearch(r.name).includes(resortQuery)).slice(0, 5)
     : [];
   const chosen = resorts.find((r) => r.id === resortId) ?? null;
+  const typed = resortSearch.trim();
+  /**
+   * Offer the typed name only when the catalog has nothing for it.
+   *
+   * Same rule as the sheet in `trip-stay.tsx`, reached a cheaper way: there
+   * the way out sits below the list, here it appears at the moment the list
+   * comes back empty, which is exactly when somebody staying at an Airbnb
+   * finds out the app can hold it. Leading with it would put "it's not on
+   * here" in front of everybody who did not need it, and showing it beside
+   * real matches would invite a typed "Poly" over the row for the
+   * Polynesian — a catalog row carries a tier, an area and a booking rule
+   * that free text cannot.
+   *
+   * Keyed on the FOLDED query rather than the raw one, so a box holding only
+   * punctuation is not offered as a hotel name — `foldForSearch` drops
+   * everything that is not a letter or a digit, so an empty fold means there
+   * is nothing searchable in there to be missing from the catalog. The raw
+   * `typed` is what gets stored, keeping the spaces and apostrophes somebody
+   * actually wrote.
+   */
+  const canUseTyped = resortQuery.length > 0 && matches.length === 0;
 
   const save = async () => {
     if (!canSave || saving || !start || !end) return;
@@ -103,6 +133,7 @@ export function TripPlanner({
         startDate: start,
         endDate: end,
         resortId,
+        stayOther,
       });
       // Reset, because the inline copy on the home screen stays mounted and
       // would otherwise still be holding the trip that was just created.
@@ -110,6 +141,7 @@ export function TripPlanner({
       setEnd(null);
       setName('');
       setResortId(null);
+      setStayOther(null);
       setResortSearch('');
       if (onCreated) onCreated(id);
       else router.push({ pathname: '/trip/[id]', params: { id } });
@@ -231,13 +263,43 @@ export function TripPlanner({
                     </ThemedText>
                   </View>
                 </Pressable>
+              ) : stayOther ? (
+                /* Mirrors the typed-stay card on the trip screen: a faint bar
+                   instead of a tier colour, because there is no tier, and a
+                   meta line carrying the one fact with a consequence — it
+                   decides the dining window. The rule itself is stated on the
+                   trip screen this form pushes to a second later, so saying
+                   it here too would be the app telling you twice before you
+                   had finished reading it once. */
+                <Pressable
+                  onPress={() => {
+                    setStayOther(null);
+                    setResortSearch('');
+                  }}
+                  accessibilityRole="button"
+                  style={styles.chosenResort}
+                >
+                  <View style={[styles.tierBar, { backgroundColor: 'rgba(255,255,255,0.30)' }]} />
+                  <View style={styles.chosenResortText}>
+                    <ThemedText style={styles.resortName}>{stayOther}</ThemedText>
+                    <ThemedText style={styles.resortMeta}>
+                      Not a Disney Resort hotel · tap to change
+                    </ThemedText>
+                  </View>
+                </Pressable>
               ) : (
                 <>
                   <TextInput
                     value={resortSearch}
                     onChangeText={setResortSearch}
-                    placeholder="Search resorts"
+                    placeholder="Search resorts, or type any hotel"
                     placeholderTextColor="rgba(255,255,255,0.42)"
+                    maxLength={STAY_OTHER_MAX}
+                    /* A hotel name is a proper noun the keyboard gets right,
+                       and this box now holds a value that gets STORED —
+                       correcting "Bonnet" to "Bonnie" on a name somebody
+                       typed on purpose is a silent edit nobody checks for. */
+                    autoCorrect={false}
                     style={styles.input}
                   />
                   {matches.map((r) => (
@@ -264,6 +326,24 @@ export function TripPlanner({
                       </ThemedText>
                     </Pressable>
                   ))}
+                  {canUseTyped ? (
+                    <Pressable
+                      onPress={() => {
+                        setStayOther(typed.slice(0, STAY_OTHER_MAX));
+                        setResortSearch('');
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Stay at ${typed}, which is not a Disney Resort hotel`}
+                      style={styles.suggestion}
+                    >
+                      <View
+                        style={[styles.tierDot, { backgroundColor: 'rgba(255,255,255,0.30)' }]}
+                      />
+                      <ThemedText numberOfLines={1} style={styles.suggestionText}>
+                        Stay at “{typed}”
+                      </ThemedText>
+                    </Pressable>
+                  ) : null}
                 </>
               )}
             </Field>
