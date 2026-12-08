@@ -11,11 +11,12 @@ import { TimeField } from '@/components/time-field';
 import { TripStay } from '@/components/trip-stay';
 import { AreaTone, Radius, Spacing } from '@/constants/theme';
 import { usePremium } from '@/hooks/use-premium';
+import { useResorts } from '@/hooks/use-resorts';
 import { useTheme } from '@/hooks/use-theme';
 import { daysUntil, tripStatus, useTrips } from '@/hooks/use-trips';
 import { useVenues } from '@/hooks/use-venues';
 import { useVisits } from '@/hooks/use-visits';
-import { BOOKING_OPENS_AT, bookingWindow } from '@/lib/booking';
+import { BOOKING_OPENS_AT, BOOKING_WINDOW_DAYS, bookingWindow, stayKind, type StayKind } from '@/lib/booking';
 import { datesBetween, formatRange, formatShort } from '@/lib/calendar';
 import { formatCuisine } from '@/lib/labels';
 import { todayISO, type Trip } from '@/lib/local-db';
@@ -29,6 +30,7 @@ export default function TripScreen() {
   const { trips, plansFor, removePlan, toggleBooked, setReservationTime, deleteTrip } =
     useTrips();
   const { data: venues } = useVenues();
+  const { data: resorts } = useResorts();
   const { byVenue, visits } = useVisits();
 
   const trip = trips.find((t) => t.id === id) ?? null;
@@ -71,6 +73,20 @@ export default function TripScreen() {
    * getting that wrong twice.
    */
   const spend = spendWithin(visits, trip.start_date, trip.end_date);
+
+  /**
+   * Which of Disney's two dining rules this trip falls under.
+   *
+   * Resolved once here and passed down, so the caption and the card cannot
+   * disagree about it — the caption states the rule in words and the card
+   * computes a date from it, and those reading differently would be worse
+   * than either being absent. A plain `find` for `spend`'s reason: below the
+   * early return, nothing may be a hook.
+   */
+  const kind = stayKind(
+    trip,
+    trip.resort_id ? resorts.find((r) => r.id === trip.resort_id) : undefined,
+  );
 
   const confirmDelete = () =>
     Alert.alert('Delete this trip?', 'The dining list goes with it. Logged visits are kept.', [
@@ -142,8 +158,8 @@ export default function TripScreen() {
             still a year away. It removes itself once the trip is over, where
             `BookingCard` returns null. */}
         {status === 'past' ? null : (
-          <Section title="Booking day">
-            <BookingCard trip={trip} />
+          <Section title="Booking day" caption={bookingCaption(kind)}>
+            <BookingCard trip={trip} kind={kind} />
           </Section>
         )}
 
@@ -365,13 +381,43 @@ export default function TripScreen() {
  * past trip, so this is the same guard twice on purpose: a trip that ends
  * today is "current" until midnight and there is nothing left to book on it.
  */
-function BookingCard({ trip }: { trip: Trip }) {
+/**
+ * The rule, in words, free to everybody.
+ *
+ * **This is the discoverability half of the feature and it is deliberately
+ * not behind the gate.** A free user used to see a gold teaser headed
+ * "Booking day" and had no way to learn what a booking day IS — which makes
+ * it a worse advert as well as worse information, since the reason to want
+ * the countdown is knowing there is a morning worth counting to. Stating
+ * Disney's published rule costs nothing: every planning blog says it.
+ *
+ * What stays premium is what this app does with it — the exact morning, the
+ * countdown, the two-mornings tail on a long stay, and the order to work the
+ * list in at 6am.
+ *
+ * No full stop: it is a caption under a heading, not a sentence. See the
+ * note in AGENTS.md.
+ */
+function bookingCaption(kind: StayKind): string {
+  if (kind === 'disney-resort') {
+    return `Dining opens ${BOOKING_WINDOW_DAYS} days before you check in`;
+  }
+  if (kind === 'other') {
+    return `Dining opens ${BOOKING_WINDOW_DAYS} days ahead, one day at a time`;
+  }
+  // Undecided. Named as the reason rather than stated as a rule, because
+  // which rule applies is genuinely not known yet and picking one would be
+  // telling somebody something that may be wrong.
+  return `Dining opens ${BOOKING_WINDOW_DAYS} days ahead — add your hotel for the exact rule`;
+}
+
+function BookingCard({ trip, kind }: { trip: Trip; kind: StayKind }) {
   const theme = useTheme();
   const router = useRouter();
   const { isPremium } = usePremium();
   const { plansFor } = useTrips();
 
-  const w = bookingWindow(trip, todayISO());
+  const w = bookingWindow(trip, todayISO(), kind);
   if (w.state === 'over') return null;
   if (!isPremium) return <PremiumTeaser feature="booking" />;
 
@@ -413,9 +459,23 @@ function BookingCard({ trip }: { trip: Trip }) {
   );
 }
 
+/**
+ * This screen's own Section, which takes an `action` where the shared one in
+ * `src/components/section.tsx` takes a `caption`. They have diverged and this
+ * adds the missing half rather than merging them — the shared one has no
+ * action button and sets its title in `accentText`, so swapping would restyle
+ * every heading on this screen as a side effect of adding one line of copy.
+ */
 function Section({
-  title, action, onAction, children,
-}: { title: string; action?: string; onAction?: () => void; children: React.ReactNode }) {
+  title, caption, action, onAction, children,
+}: {
+  title: string;
+  /** One line under the heading, read as part of it — so no full stop. */
+  caption?: string;
+  action?: string;
+  onAction?: () => void;
+  children: React.ReactNode;
+}) {
   const theme = useTheme();
   return (
     <View style={styles.section}>
@@ -440,6 +500,11 @@ function Section({
           </Pressable>
         ) : null}
       </View>
+      {caption ? (
+        <ThemedText type="small" themeColor="textFaint">
+          {caption}
+        </ThemedText>
+      ) : null}
       <View style={styles.sectionBody}>{children}</View>
     </View>
   );

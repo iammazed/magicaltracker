@@ -156,7 +156,18 @@ export function buildItinerary({
     second && trip.resort_switch_on && inRange.has(trip.resort_switch_on)
       ? trip.resort_switch_on
       : null;
-  const first = trip.resort_id ? resortName(trip.resort_id) ?? null : null;
+  /**
+   * A stay the catalog has never heard of still goes on the itinerary.
+   *
+   * This is the one output where the hotel is read by somebody other than
+   * the person who typed it — a travelling companion scanning the plan for
+   * which bed they are in — so leaving an Airbnb off because it has no
+   * catalog row would withhold the fact the itinerary is most often opened
+   * for. It prints as a bare name, like any single resort does.
+   */
+  const first = trip.resort_id
+    ? resortName(trip.resort_id) ?? null
+    : trip.stay_other;
 
   const stays: { name: string; range: string }[] = [];
   if (first) {

@@ -10,6 +10,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
 import { useBottomInset } from '@/hooks/use-bottom-inset';
 import { usePremium } from '@/hooks/use-premium';
+import { useResorts } from '@/hooks/use-resorts';
 import { useTheme } from '@/hooks/use-theme';
 import { useTrips } from '@/hooks/use-trips';
 import { useVenues } from '@/hooks/use-venues';
@@ -21,6 +22,7 @@ import {
   RESORT_STAY_DAYS,
   bookingOrder,
   bookingWindow,
+  stayKind,
   type RankedPlan,
 } from '@/lib/booking';
 import { isValidTime, formatTime } from '@/lib/clock';
@@ -66,6 +68,7 @@ export default function BookingScreen() {
   const { isPremium } = usePremium();
   const { trips, plansFor, toggleBooked } = useTrips();
   const { data: venues } = useVenues();
+  const { data: resorts } = useResorts();
 
   const trip = trips.find((t) => t.id === id) ?? null;
   const venueById = useMemo(() => new Map(venues.map((v) => [v.id, v])), [venues]);
@@ -102,7 +105,11 @@ export default function BookingScreen() {
   }
 
   const today = todayISO();
-  const w = bookingWindow(trip, today);
+  const w = bookingWindow(
+    trip,
+    today,
+    stayKind(trip, trip.resort_id ? resorts.find((r) => r.id === trip.resort_id) : undefined),
+  );
 
   const eyebrow =
     w.state === 'waiting'
@@ -145,21 +152,34 @@ export default function BookingScreen() {
         </SkyCard>
 
         {/* ── The rule ─────────────────────────────────────────────
-            Stated rather than assumed. Which rule applies depends on whether
-            there is a resort on the trip, and getting it wrong in either
-            direction costs somebody their dining: turning up thirty days
-            early is a wasted morning, turning up ten days late is a week of
-            counter service. */}
+            Stated rather than assumed, and which one applies turns on
+            `ownership` rather than on whether any hotel was named. Getting it
+            wrong in either direction costs somebody their dining, and the two
+            directions are not the same size: being told to come back daily
+            when you need not is a nuisance, where being told the whole stay
+            opens at once when it does not is nine days of counter service.
+            `stayKind` leans to the nuisance for that reason. */}
         <View
           style={[
             styles.rule,
             { backgroundColor: theme.backgroundElement, borderColor: theme.border },
           ]}
         >
+          {/* First, because it is the only line on the screen that is about
+              TODAY. A rolling window has been "open" for weeks by the time
+              anybody reads this, so "open" is not news — which date opens
+              this morning is. */}
+          {w.rollingToday ? (
+            <ThemedText type="smallBold">
+              Today is the morning {formatShort(w.rollingToday)} opens.
+            </ThemedText>
+          ) : null}
           <ThemedText type="small">
-            {w.wholeStay
-              ? `You have a resort on this trip, so the whole stay opens at once — ${BOOKING_WINDOW_DAYS} days before you check in.`
-              : `No resort on this trip, so each day opens on its own: ${BOOKING_WINDOW_DAYS} days ahead.`}
+            {w.kind === 'disney-resort'
+              ? `You are at a Disney Resort hotel, so the whole stay opens at once — ${BOOKING_WINDOW_DAYS} days before you check in.`
+              : w.kind === 'other'
+                ? `You are not at a Disney Resort hotel, so each day opens on its own — still ${BOOKING_WINDOW_DAYS} days ahead, one morning at a time.`
+                : `No hotel on this trip yet. Until there is one, plan for each day opening on its own: ${BOOKING_WINDOW_DAYS} days ahead.`}
           </ThemedText>
           {w.tailFrom ? (
             <ThemedText type="small" themeColor="textSecondary">

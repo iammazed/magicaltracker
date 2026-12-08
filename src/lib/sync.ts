@@ -101,6 +101,7 @@ type LocalTrip = {
   end_date: string;
   resort_id: string | null;
   resort_id_2: string | null;
+  stay_other: string | null;
   resort_switch_on: string | null;
   note: string | null;
   created_at: string;
@@ -177,6 +178,7 @@ async function push(db: SQLiteDatabase, userId: string): Promise<number> {
     end_date: t.end_date,
     resort_id: t.resort_id,
     resort_id_2: t.resort_id_2,
+    stay_other: t.stay_other,
     resort_switch_on: t.resort_switch_on,
     note: t.note,
     created_at: t.created_at,
@@ -289,7 +291,7 @@ async function pull(db: SQLiteDatabase, userId: string): Promise<number> {
     {
       name: 'trips',
       columns:
-        'id, name, start_date, end_date, resort_id, resort_id_2, resort_switch_on, note, created_at, updated_at',
+        'id, name, start_date, end_date, resort_id, resort_id_2, resort_switch_on, stay_other, note, created_at, updated_at',
     },
     { name: 'trip_days', columns: 'id, trip_id, day, area_id, kind, note, created_at, updated_at' },
     {
@@ -348,11 +350,12 @@ async function insertPulled(
     await db.runAsync(
       `INSERT OR IGNORE INTO trips
          (id, name, start_date, end_date, resort_id, resort_id_2, resort_switch_on,
-          note, created_at, updated_at, synced_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          stay_other, note, created_at, updated_at, synced_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       String(r.id), String(r.name), String(r.start_date), String(r.end_date),
       (r.resort_id as string) ?? null, (r.resort_id_2 as string) ?? null,
-      (r.resort_switch_on as string) ?? null, (r.note as string) ?? null,
+      (r.resort_switch_on as string) ?? null, (r.stay_other as string) ?? null,
+      (r.note as string) ?? null,
       String(r.created_at), String(r.updated_at), now,
     );
   } else if (table === 'trip_days') {

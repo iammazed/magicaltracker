@@ -2,7 +2,15 @@
 /**
  * Proves the USER tables survive an upgrade, and that every statement the app
  * writes them with still matches the schema it will find on the device.
- * Run with `npm run check:schema`.
+ * Run with `node ./scripts/check-user-schema.mjs`.
+ *
+ * **Deliberately NOT an npm script, and that is not a style choice.**
+ * `packageJson:scripts` is a source of the expo-updates runtime fingerprint,
+ * so adding a key to `scripts` changes the runtime version — which strands
+ * every installed binary from the next over-the-air update. This file was
+ * added as `check:schema` and did exactly that: the update carrying it went
+ * to a runtime no build had, and nobody saw a fortnight of work. See the
+ * section in AGENTS.md. Run it by path.
  *
  * `check:catalog` does this for the five `catalog_` tables, which are a
  * disposable replica rebuilt from a DDL fingerprint. These are the other half
@@ -149,6 +157,13 @@ function buildTo(to) {
 const columns = (db, table) =>
   db.prepare(`SELECT name FROM pragma_table_info(?)`).all(table).map((r) => r.name);
 
+/** `[{ name, type, notnull }]`, for building a row generically below. */
+const columnInfo = (db, table) =>
+  db.prepare(`SELECT name, type, "notnull" FROM pragma_table_info(?)`).all(table);
+
+/** Every user table, which is the set this script is about. */
+const USER_TABLE_NAMES = ['visits', 'stays', 'trips', 'trip_plans', 'trip_days', 'step_days', 'challenge_marks', 'app_settings'];
+
 /* ── 1. A fresh install ───────────────────────────────────────────────── */
 
 const fresh = buildTo(declared);
@@ -156,10 +171,32 @@ const freshVisitCols = columns(fresh, 'visits');
 
 check(
   'a fresh install has every user table',
-  ['visits', 'stays', 'trips', 'trip_plans', 'trip_days', 'step_days', 'challenge_marks', 'app_settings']
-    .every((t) => columns(fresh, t).length > 0),
+  USER_TABLE_NAMES.every((t) => columns(fresh, t).length > 0),
 );
-check('a fresh install has visits.spend_cents', freshVisitCols.includes('spend_cents'));
+
+/**
+ * What the newest ladder step actually adds, read by diffing the schema one
+ * version below it against the schema at it.
+ *
+ * This used to be `check('a fresh install has visits.spend_cents', …)`, which
+ * tested migration 12 and nothing else — the moment 13 landed on `trips` the
+ * assertion still passed while testing a column two migrations old. A guard
+ * that silently stops covering the newest change is worse than no guard,
+ * because the green run is read as "the new column is wired up".
+ */
+const previous = buildTo(declared - 1);
+const addedByLast = [];
+for (const table of USER_TABLE_NAMES) {
+  const before = new Set(columns(previous, table));
+  for (const col of columns(fresh, table)) {
+    if (!before.has(col)) addedByLast.push({ table, column: col });
+  }
+}
+check(
+  `the newest ladder step (${declared}) adds at least one column`,
+  addedByLast.length > 0,
+  addedByLast.map((a) => `${a.table}.${a.column}`).join(', ') || 'nothing — is it wired in?',
+);
 
 /* ── 2. The upgrade path, which is the one users actually run ─────────── */
 
@@ -195,27 +232,70 @@ for (let from = 1; from < declared; from += 1) {
 
 /* ── 3. The upgrade keeps the user's rows ─────────────────────────────── */
 
-{
-  const db = buildTo(declared - 1);
-  const before = columns(db, 'visits').filter((c) => c !== 'spend_cents');
-  db.prepare(
-    `INSERT INTO visits (${before.join(', ')})
-     VALUES (${before.map(() => '?').join(', ')})`,
-  ).run(
-    ...before.map((c) => {
-      if (c === 'id') return 'keep-me';
-      if (c === 'venue_id') return 'be-our-guest';
-      if (c === 'visited_on') return '2024-12-06';
-      if (c === 'date_exact') return 1;
-      if (c === 'created_at' || c === 'updated_at') return '2024-12-06T00:00:00.000Z';
-      return null;
-    }),
-  );
-  for (const step of steps) if (step.version === declared && step.sql.trim()) db.exec(step.sql);
+/**
+ * A plausible value for a column, chosen from its NAME and its declared type
+ * rather than from a per-table list, so this covers whichever table the next
+ * migration lands on.
+ */
+function sampleFor(col) {
+  const { name, type, notnull } = col;
+  if (name === 'id') return 'keep-me';
+  if (name === 'trip_id') return 'keep-me-trip';
+  if (name === 'key') return 'keep-me-key';
+  if (name === 'name') return 'Keep me';
+  if (name.endsWith('_at')) return '2024-12-06T00:00:00.000Z';
+  if (
+    name.endsWith('_on') ||
+    name.endsWith('_date') ||
+    name === 'day' ||
+    name === 'visited_on' ||
+    name === 'check_in' ||
+    name === 'check_out'
+  ) {
+    return '2024-12-06';
+  }
+  if (name.endsWith('_id')) return 'be-our-guest';
+  if (name === 'date_exact') return 1;
+  // Anything else is nullable in practice; a NOT NULL column with no obvious
+  // sample still has to get something or the INSERT fails for the wrong
+  // reason, so it gets a value of its declared type.
+  if (!notnull) return null;
+  return /INT|REAL|NUM/i.test(type || '') ? 0 : 'x';
+}
 
-  const row = db.prepare('SELECT * FROM visits WHERE id = ?').get('keep-me');
-  check('the upgrade keeps rows that were already there', row?.venue_id === 'be-our-guest');
-  check('and the new column reads null rather than zero', row?.spend_cents === null);
+for (const { table, column } of addedByLast) {
+  const db = buildTo(declared - 1);
+  const before = columnInfo(db, table);
+  let ok = true;
+  let detail = '';
+  try {
+    db.prepare(
+      `INSERT INTO ${table} (${before.map((c) => c.name).join(', ')})
+       VALUES (${before.map(() => '?').join(', ')})`,
+    ).run(...before.map(sampleFor));
+  } catch (e) {
+    ok = false;
+    detail = String(e.message ?? e);
+  }
+  check(`a row can be written to ${table} at version ${declared - 1}`, ok, detail);
+
+  if (ok) {
+    for (const step of steps) {
+      if (step.version === declared && step.sql.trim()) db.exec(step.sql);
+    }
+    const row = db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get('keep-me');
+    check(`the upgrade to ${declared} keeps the ${table} row that was already there`, !!row);
+    /**
+     * Null, not zero and not the empty string.
+     *
+     * Every column added by this project so far means something by being
+     * absent — `spend_cents` null is "not recorded" where 0 is "it was
+     * free", and `stay_other` null is "nowhere decided" where '' would be a
+     * place with no name. A DEFAULT on the ALTER would quietly turn every
+     * existing row into a claim nobody made.
+     */
+    check(`and ${table}.${column} reads null on it`, row?.[column] === null);
+  }
   db.close();
 }
 

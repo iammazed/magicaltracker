@@ -20,18 +20,46 @@ import { hasCharacterDining } from '@/lib/meals';
  *
  * ## The policy is three constants, and they are Disney's, not ours
  *
- * Dining opens sixty days ahead at 6:00am Eastern, and a guest staying at a
- * Disney resort hotel may book their whole stay — up to ten days — from the
- * sixty-day mark before CHECK-IN rather than before each day. Everything
- * below is derived from those three numbers, so if Disney moves the window it
- * is one edit here and nothing else in the app changes.
+ * Read off Disney's own FAQ on 2026-12-07 —
+ * `disneyworld.disney.go.com/faq/dining-reservations/advance-reservations/`
+ * — rather than from memory, because the catalog rule's reasoning applies to
+ * a policy the app prints as a DATE just as much as it applies to a row:
  *
- * **They are policy, not catalog.** The catalog rule — never type a row from
- * memory, open disneyworld.com and read it — is about the 401 places and
- * their coordinates. These three are the booking rules themselves, named and
- * isolated here precisely so they can be checked against Disney's planning
- * pages in one place rather than being spread as magic numbers through a
- * screen. Worth re-reading before launch.
+ * > **Disney Resort hotel Guests:** Make reservations starting 60 days in
+ * > advance of your arrival for your entire length of stay (for up to a
+ * > 10-night stay).
+ * >
+ * > **All Other Guests:** Make reservations starting 60 days in advance.
+ * >
+ * > At approximately 6:00 AM daily, new reservation booking windows become
+ * > available for select Walt Disney World restaurants.
+ *
+ * **Everybody gets sixty days. There is no shorter window for anybody.**
+ * This is worth stating flatly because it is the thing people get wrong, and
+ * the app was asked for a thirty-day rule that does not exist — Disney's
+ * pages mention no thirty-day window for dining, for any guest or any hotel,
+ * and nor does any current secondary source. Thirty days out is when
+ * CANCELLATIONS start appearing, which is a real and useful fact about a
+ * different subject.
+ *
+ * **What actually differs is the SHAPE of the window, not its length.** A
+ * Disney Resort hotel guest books their whole stay in one sitting from the
+ * sixty-day mark before check-in. Everybody else books one day at a time,
+ * each date opening on its own morning sixty days ahead. For a ten-night
+ * trip that is one alarm against ten, which is a much bigger practical
+ * difference than any number of days would have been — and it is the thing
+ * `StayKind` exists to carry.
+ *
+ * **Disney names no qualifying hotels.** The FAQ says only "a Disney Resort
+ * hotel", so the four partner hotels in our catalog — Swan, Dolphin, Swan
+ * Reserve, Four Seasons — are neither confirmed nor excluded by it, and
+ * secondary sources openly contradict each other about them. They are
+ * therefore treated as `other`; see `stayKind` for why that is the safe
+ * direction to be wrong in.
+ *
+ * Everything below is derived from the three numbers, so if Disney moves the
+ * window it is one edit here and nothing else in the app changes. Re-read
+ * the FAQ before launch, and again whenever somebody reports a date.
  */
 
 /** Days ahead that dining reservations open. */
@@ -43,6 +71,52 @@ export const BOOKING_OPENS_AT = '6:00am ET';
 
 /** The longest stay a resort guest can book in one sitting. */
 export const RESORT_STAY_DAYS = 10;
+
+/**
+ * Which of Disney's two rules applies to this trip.
+ *
+ * `disney-resort` books the whole stay at once; `other` books one day at a
+ * time. Both at sixty days — see the constants above. `undecided` is a trip
+ * with nowhere to sleep recorded yet, and it is treated exactly as `other`
+ * because that is the conservative shape (below).
+ */
+export type StayKind = 'disney-resort' | 'other' | 'undecided';
+
+/**
+ * Resolve the rule from the trip and the resort row it points at.
+ *
+ * **Keyed on `ownership`, not on whether a resort was chosen at all**, and
+ * that is the correction this function exists to make. The window used to be
+ * `!!trip.resort_id`, which is right for the 31 Disney-owned resorts and
+ * wrong for the four partner hotels in the catalog — it promised a Swan guest
+ * their whole stay at once on Disney's resort-guest rule, which Disney grants
+ * to "a Disney Resort hotel" and does not extend to them in writing.
+ *
+ * ## Unknown resolves to `other`, deliberately
+ *
+ * A missing catalog row — the catalog still loading, or a resort withdrawn
+ * from it — reads as `other` rather than as a Disney resort. Both errors cost
+ * something and they are not the same size:
+ *
+ * - Told "one day at a time" when the whole stay was bookable: you book day
+ *   one on the right morning and come back for the rest. A nuisance, and you
+ *   may lose a hard table on a later day.
+ * - Told "the whole stay opens at once" when it did not: you book day one,
+ *   believe you are finished, and discover days two through ten were never
+ *   reserved. That is the trip's dining.
+ *
+ * So the default leans toward checking back too often, which is the same
+ * reasoning `bookingWindow` already applied to a trip with no resort on it.
+ */
+export function stayKind(
+  trip: { resort_id: string | null; stay_other: string | null },
+  resort: { ownership: string } | undefined,
+): StayKind {
+  if (trip.resort_id) {
+    return resort?.ownership === 'disney-owned' ? 'disney-resort' : 'other';
+  }
+  return trip.stay_other ? 'other' : 'undecided';
+}
 
 export type BookingState =
   /** The sixty-day mark has not arrived. */
@@ -71,27 +145,42 @@ export type BookingWindow = {
    * the 3rd, then come back for the last four days".
    */
   tailFrom: string | null;
+  /** Echoed back so a screen branches on one value rather than re-deriving
+   *  the rule from the trip a second time and disagreeing with this. */
+  kind: StayKind;
+  /**
+   * The trip date whose own booking window opens TODAY, or null.
+   *
+   * Only ever set where the window rolls — every day of an `other` stay, and
+   * the tail of a resort stay past the ten-day cap. This is the actionable
+   * fact at 6am for somebody booking one day at a time: not "your window is
+   * open", which has been true for a fortnight, but "today is the morning
+   * the 14th opens". Null means there is nothing new to grab today.
+   */
+  rollingToday: string | null;
 };
 
 /**
  * When this trip's dining opens.
  *
- * The resort branch keys off `trip.resort_id` alone. A trip with no resort
- * chosen is treated as off-site — the conservative direction, because it
- * tells somebody each day opens on its own date, and being told to come back
- * on a day you did not need to is a nuisance where missing the one morning
- * that mattered is the whole trip's dining.
+ * `kind` is passed in rather than derived here, because deriving it needs the
+ * resort's `ownership` and that means the catalog — see `stayKind`, which is
+ * the one place the rule is chosen. Callers hand in the answer so that a
+ * screen cannot show one rule in its copy and compute another in its dates.
  *
- * A split stay needs no special case: both halves are Disney resorts and the
- * window is measured from check-in either way, so the second resort changes
- * where you sleep and not when you book.
+ * A split stay needs no special case: the window is measured from check-in
+ * either way, so the second resort changes where you sleep and not when you
+ * book. It does mean the FIRST resort decides the rule for the whole trip,
+ * which is correct — the length-of-stay benefit hangs off the reservation you
+ * arrive on.
  */
 export function bookingWindow(
-  trip: { start_date: string; end_date: string; resort_id: string | null },
+  trip: { start_date: string; end_date: string },
   today: string,
+  kind: StayKind,
 ): BookingWindow {
   const opensOn = shiftISO(trip.start_date, -BOOKING_WINDOW_DAYS);
-  const wholeStay = !!trip.resort_id;
+  const wholeStay = kind === 'disney-resort';
 
   // Inclusive, so a Friday-to-Sunday trip is three days and not two.
   const length = daysBetween(trip.start_date, trip.end_date) + 1;
@@ -108,6 +197,22 @@ export function bookingWindow(
   const state: BookingState =
     today < opensOn ? 'waiting' : today > trip.end_date ? 'over' : 'open';
 
+  /**
+   * Where the rolling part of this trip starts.
+   *
+   * For `other` that is the first day; for a resort stay it is only the tail
+   * past the ten-day cap, and there is none at all for a resort stay inside
+   * it. A resort guest with a nine-night trip has exactly one morning, so
+   * `rollingToday` must stay null for them rather than naming a date that
+   * opened weeks ago with everything else.
+   */
+  const rollingFrom = wholeStay ? tailFrom : trip.start_date;
+  const opensTodayFor = shiftISO(today, BOOKING_WINDOW_DAYS);
+  const rollingToday =
+    rollingFrom && opensTodayFor >= rollingFrom && opensTodayFor <= trip.end_date
+      ? opensTodayFor
+      : null;
+
   return {
     opensOn,
     inDays: daysBetween(today, opensOn),
@@ -115,6 +220,8 @@ export function bookingWindow(
     wholeStay,
     lastOpensOn,
     tailFrom,
+    kind,
+    rollingToday,
   };
 }
 

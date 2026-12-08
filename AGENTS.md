@@ -2223,9 +2223,13 @@ round trip per keystroke would be slower and would break offline.
 **A JS-only change goes out with `npm run update:prod`, not a build.** EAS Update is configured,
 so the loop for anything that is not native is seconds rather than a seven-minute build plus up
 to half an hour of Apple processing. What still needs a full build: a new native dependency, a
-change to `app.json`'s native surface (permissions, plugins, icons, bundle id), or a version bump.
-If in doubt, compare `npx expo-updates fingerprint:generate --platform ios` against the build's
-fingerprint — a difference means the update cannot reach that binary and a build is required.
+change to `app.json`'s native surface (permissions, plugins, icons, bundle id), a version bump,
+**an edit to `eas.json`, or ANY change to `package.json`'s `scripts` block** — the last two are
+not native in any sense and both move the fingerprint anyway. That list has been wrong twice by
+being too short; the only safe habit is to check the hash rather than to reason about whether a
+change "is native". Compare `npx expo-updates fingerprint:generate --platform ios` against the
+build's fingerprint — a difference means the update cannot reach that binary and a build is
+required.
 
 **The runtime version policy is `fingerprint`, and `appVersion` would be a bug waiting to
 happen.** `eas update:configure` writes `appVersion`, which makes the runtime version "1.0.0" —
@@ -2269,7 +2273,7 @@ standalone `eas submit`. Running `eas build` and `eas submit` as two separate co
 same time is how this went wrong once: the submit had no finished store build to find, offered a
 menu of development builds, and App Store Connect rejects those.
 
-**`eas.json` is one of the fingerprint's 133 sources, so editing it orphans every installed
+**`eas.json` is one of the fingerprint's 137 sources, so editing it orphans every installed
 build from over-the-air updates.** This is the trap that cost a build: adding `ascAppId` — pure
 submission metadata, nothing the binary can observe — moved the iOS runtime version from
 `ed8385a7…` to `d41cd429…`, and the next `eas update` published to a runtime version that no
@@ -2278,7 +2282,7 @@ nobody.
 
 Check before publishing, not after:
 
-    npx expo-updates fingerprint:generate --platform ios   # hash + the 133 sources
+    npx expo-updates fingerprint:generate --platform ios   # hash + every source
     npx eas build:list --platform ios --limit 1            # the shipped build's Fingerprint
 
 **Use `npx expo-updates`, never `npx @expo/fingerprint@latest`.** The standalone package at
@@ -2293,6 +2297,45 @@ If they differ, an `eas update` is wasted and the change needs a build. Do NOT r
 binary, and silencing the whole file to buy back a metadata field trades a visible annoyance for
 the invisible kind — an OTA landing on a binary that cannot run it, which is the
 `expo-image-manipulator` crash this project already shipped once.
+
+### Adding an npm script orphans every build, and it cost a fortnight of work
+
+**2026-12-07. The same trap as `eas.json` above, through a door nobody would think to watch.**
+Reported as "my wife is not seeing the spend entry anywhere" — which was completely accurate, and
+not about the spend field at all.
+
+`packageJson:scripts` is one of the fingerprint's 137 sources. The `scripts` BLOCK is hashed; the
+rest of `package.json` is not, which is why it is easy to check the file for dependency changes,
+find none, and conclude the fingerprint cannot have moved. Commit `5bdc504` added one line:
+
+```json
+"check:schema": "node ./scripts/check-user-schema.mjs",
+```
+
+That moved the iOS runtime from `6e9bd462…` to `b76e0b5d…`. The next `npm run update:prod`
+published successfully, reported a healthy update group, and **went to a runtime version no binary
+has ever had.** Build 9 is the newest build and it is on `6e9bd462…`, so every phone kept running
+the last update published to that runtime — two days older, and predating spend, the journal,
+booking day, day suggestions and the trip recap. Four features, invisible, with correct code on
+origin/main and a green everything.
+
+**The fix was to delete the line.** The guard is run as `node ./scripts/check-user-schema.mjs`
+instead, the fingerprint went back to `6e9bd462…` — verified, exactly equal to build 9's runtime —
+and one `update:prod` then delivered the lot. A dev-only script is never worth a fortnight of
+TestFlight, so **do not add anything to `scripts` unless a build is already going out.** Run new
+tooling by path.
+
+Two things to take from it beyond the specific trap:
+
+- **"A feature is missing" is a delivery question before it is a code question.** The affordance
+  rule elsewhere in this file — suspect the affordance before suspecting delivery — was written
+  about a tappable card that was genuinely on screen. It does not apply when an update has not
+  actually arrived, and the cheap way to tell the two apart is to compare the runtime of the newest
+  build against the runtime of the newest update **before** reading any UI code. Two commands, and
+  they would have answered this in a minute.
+- **The hash is the only evidence.** Reasoning about whether a change is "native" produced the
+  wrong answer here, and produced the wrong answer for `ascAppId`. Both times the change was
+  obviously inert and both times it stranded every install.
 
 **An orphaned build does not look orphaned — it looks like your code is broken**, which is what
 makes the trap expensive rather than merely annoying. A phone on a cut-off runtime reports
@@ -2702,17 +2745,25 @@ Disney's planning pages in one place instead of being spread as magic numbers th
 `BOOKING_OPENS_AT` is **printed and never computed against**. The app does not model Eastern time
 and has no business pretending to; the user sets their own alarm.
 
-Two rules, and which one applies depends on whether the trip has a resort:
+Two rules, and which one applies is `StayKind` — see **Where you are sleeping, and which booking
+rule it buys** below, which is the entry to read before changing any of this:
 
-- **A resort on the trip** means the whole stay opens at once, sixty days before CHECK-IN. Past
+- **A Disney-owned resort** means the whole stay opens at once, sixty days before CHECK-IN. Past
   ten days it needs two mornings, which is what `tailFrom` is for.
-- **No resort** means each day opens on its own date, so the trip screen says when the first day
-  opens and when the last one does.
+- **Anything else** — a partner hotel, a typed stay, or nothing chosen yet — means each day opens
+  on its own date, so the screen says when the first day opens and when the last one does.
 
-A trip with no resort chosen is treated as off-site, which is the conservative direction: being
-told to come back on a morning you did not need to is a nuisance, and missing the one morning that
-mattered is a week of counter service. A **split stay needs no special case** — both halves are
-Disney resorts and the window is measured from check-in either way.
+This paragraph used to say the branch "depends on whether the trip has a resort", and that was the
+code: `wholeStay = !!trip.resort_id`. It was wrong for the four partner hotels in the catalog,
+which got a benefit Disney grants to "a Disney Resort hotel" and does not extend to them in
+writing. **Corrected in place on 2026-12-07** rather than left to be rediscovered — the branch now
+reads `ownership`, and anything unknown resolves to the conservative side for the reason below.
+
+Being told to come back on a morning you did not need to is a nuisance; being told the whole stay
+is booked when it is not is a week of counter service. A **split stay needs no special case** —
+the window is measured from check-in either way, so the FIRST resort decides the rule for the
+whole trip, which is correct because the length-of-stay benefit hangs off the reservation you
+arrive on.
 
 **The order is a priority, not a prediction.** There is no availability feed behind this and there
 is not going to be. `bookingDifficulty` scores off `is_signature`, the character-dining flags,
@@ -2818,6 +2869,147 @@ early goes last; worth a look by hand when adding one.
 
 ---
 
+## Where you are sleeping, and which booking rule it buys
+
+Added 2026-12-07 at local `SCHEMA_VERSION 13` and drizzle `0013_stay_other.sql`. One column,
+`trips.stay_other`, and one correction to a rule the app was already applying too generously.
+
+### There is no thirty-day window. Do not add one.
+
+This section exists mostly to stop the same change being made twice. The app was asked for a
+thirty-day booking alert for guests not at a Disney resort, on the understanding that Disney
+grants sixty days to its own hotel guests and thirty to everybody else. **It does not.** Read off
+Disney's own FAQ on 2026-12-07 —
+`disneyworld.disney.go.com/faq/dining-reservations/advance-reservations/`:
+
+> **Disney Resort hotel Guests:** Make reservations starting 60 days in advance of your arrival
+> for your entire length of stay (for up to a 10-night stay).
+>
+> **All Other Guests:** Make reservations starting 60 days in advance.
+
+Sixty days for everybody. No page Disney publishes mentions a thirty-day dining window for any
+guest or any hotel, and no current secondary source does either. The nearest real thing is that
+**cancellations** start surfacing around thirty days out, which is a true and useful fact about a
+different subject — and if that ever becomes a feature it must not borrow this one's words.
+
+**What actually differs is the SHAPE of the window, not its length**, and that turned out to be
+the more useful distinction anyway. A Disney Resort hotel guest books their whole stay in one
+sitting. Everybody else books one day at a time, each date opening on its own morning sixty days
+ahead. On a ten-night trip that is one alarm against ten — a far bigger practical difference than
+thirty days would have been, and it is what `StayKind` carries.
+
+**The catalog rule's reasoning covers policy too.** "Never type a row from memory, open
+disneyworld.com and read it" is written about venues and coordinates, and a booking window the app
+prints as a DATE somebody sets an alarm for is the same kind of claim. The constants were already
+isolated in `src/lib/booking.ts` for this; the quotes now sit beside them, dated, so the next
+person can see what was checked and when rather than re-deriving it.
+
+### `StayKind` keys on `ownership`, not on whether a hotel was named
+
+The window used to be `wholeStay = !!trip.resort_id`, which is right for the 31 Disney-owned
+resorts and **wrong for the four partner hotels already in the catalog** — Swan, Dolphin, Swan
+Reserve and Four Seasons. It promised a Swan guest their whole stay at once, on a benefit Disney
+extends to "a Disney Resort hotel" and does not extend to them in writing.
+
+Disney names no qualifying hotels, and secondary sources openly contradict each other about these
+four, so they are treated as `other`. **Unknown resolves to `other` as well** — a catalog still
+loading, or a resort withdrawn from it. The two errors are not the same size:
+
+| Told | When the truth was | Costs |
+|---|---|---|
+| one day at a time | the whole stay was bookable | a few wasted mornings, maybe a hard table |
+| the whole stay opens at once | it did not | days two to ten never got booked |
+
+So the default leans toward checking back too often. That was already the stated reasoning for a
+trip with no resort on it; it now applies to every case where the answer is not certain.
+
+`undecided` is a third state and not a cosmetic one: it is treated exactly as `other` for the
+arithmetic, but it says "add your hotel for the exact rule" instead of asserting a rule, because
+which one applies is genuinely not known yet.
+
+### `rollingToday` is the only line on the screen about today
+
+A rolling window has been "open" for weeks by the time anybody reads the booking screen, so
+"booking is open" is not news. **Which date opens this morning** is. `rollingToday` is the trip
+date whose own window opens today, or null — and it is null for a resort stay inside the ten-day
+cap, where there is exactly one morning and everything opened on it. It also covers the tail of a
+resort stay past the cap, which rolls like an off-site trip does.
+
+### `stay_other` is free text, and it is not a catalog row
+
+`resort_id` is a real foreign key, so until now a trip could name one of 35 resorts or name
+nothing — and nothing already means "not decided yet". A guest in a rental on 192 had no way to
+say where they were sleeping, and the app could not tell them from somebody still deciding.
+
+**Not a `resorts` row with a flag.** A place one person slept once has no tier, no transport and no
+coordinates worth keeping, and resort coverage counts `disney-owned` rows — an Airbnb in that
+denominator would make 100% unreachable for everybody.
+
+**Mutually exclusive with `resort_id`**, enforced server-side by `trips_one_place_to_sleep` for the
+split columns' reason: RLS lets an authenticated request POST at Postgres directly. The client
+cannot produce a row holding both, because `setResort` and `setStayOther` each clear the other
+column in the same UPDATE — and `setStayOther` clears the whole split with it, since
+`trips_split_needs_first` refuses a second resort without a first. Either slip is a row that looks
+saved on the phone and is rejected on every push for the rest of its life.
+
+**No length CHECK and no not-blank CHECK**, which is `spend_cents`' lesson applied without
+re-learning it: a server-side limit on something somebody typed degrades to silent permanent data
+loss. The client caps at `STAY_OTHER_MAX` (80) and stores NULL for anything blank, because `''`
+and NULL would be two spellings of "nowhere recorded" and every reader of this column tests it for
+truthiness.
+
+**The typed stay goes on the shared itinerary.** `trip-share.ts` prints it exactly as it prints a
+single resort — that output is the one place the hotel is read by somebody other than the person
+who typed it, and a travelling companion scanning for which bed they are in is most of why an
+itinerary gets opened.
+
+### The rule is free; the morning is premium
+
+The booking screen is premium, which meant a free user saw a gold teaser headed "Booking day" and
+had **no way to learn what a booking day is**. That is worse information and a worse advert at
+once: the reason to want a countdown is knowing there is a morning worth counting to.
+
+So Disney's published rule is now stated free, in two places — a caption under the trip screen's
+"Booking day" heading, and a note in the stay picker the moment somebody chooses a non-Disney
+stay. Every planning blog on the internet carries that rule; what this app sells is what it does
+with it — the exact morning, the countdown, the two-mornings tail, and the order to work the list
+in at 6am. Stating a rule is not giving away a computation.
+
+The picker's note matters most for the people it fires for: they are on the rolling window, and
+without it the only place that fact appeared was behind the gate.
+
+### A guard that stops covering the newest change is worse than no guard
+
+`node ./scripts/check-user-schema.mjs` had `check('a fresh install has visits.spend_cents', …)` and a row-survival
+test built around that column. Both still passed the moment migration 13 landed on `trips` —
+testing a column two migrations old while reading as "the new one is wired up".
+
+It now **diffs the schema at `SCHEMA_VERSION - 1` against the schema at `SCHEMA_VERSION`** to find
+what the newest step adds, prints it by name, and fails if a step adds nothing at all. The
+row-survival test loops over whatever that diff found, writing a row with values sampled from each
+column's name and declared type rather than from a hand-written per-table list. So the next
+migration is covered without touching this file.
+
+Both failure modes were mutation-tested after the change:
+
+- **Removing the `ALTER`** gives five failures, including `table trips has no column named
+  stay_other` from `insertPulled` and `pull() column list for trips exists locally` — the
+  `destination_id` disaster, caught before a phone sees it.
+- **Twelve columns against eleven placeholders** in `sync.ts` fails twice here while
+  `npx tsc --noEmit` **exits 0** on the same mutation.
+
+### Still open
+
+**Whether the four partner hotels really get the length-of-stay benefit.** Disney does not say,
+and the question is worth an answer because treating them as `other` under-serves four real
+hotels. It cannot be settled from Disney's dining FAQ; it needs either a hotel's own page or a
+booking attempt. Until then `other` is the safe direction and the reason is recorded above.
+
+**Nothing offers a typed stay at trip CREATION.** `TripPlanner` still searches the catalog only,
+so a trip to a rental is created with no stay and gets one from the trip screen afterwards. That
+is a two-tap gap rather than a dead end, and `addTrip` deliberately did not grow an unused
+parameter for it.
+
 ## Looking backwards: spend, anniversaries and the diary
 
 Three more on 2026-12-06, after the three above, and the thing they have in common is
@@ -2893,7 +3085,7 @@ rule and the reason it exists — but if somebody went back and filled in what o
 is a real fact about real money and belongs in a lifetime total. The date being unknown says
 nothing about the figure.
 
-### `npm run check:schema`, because `tsc` cannot read inside a string
+### `node ./scripts/check-user-schema.mjs`, because `tsc` cannot read inside a string
 
 `scripts/check-user-schema.mjs`. `check:catalog` proves the five disposable `catalog_` tables
 survive a DDL change; this is the other half, and the half that holds data nobody can get back.

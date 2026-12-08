@@ -1,0 +1,2 @@
+ALTER TABLE "trips" ADD COLUMN "stay_other" text;--> statement-breakpoint
+ALTER TABLE "trips" ADD CONSTRAINT "trips_one_place_to_sleep" CHECK ("trips"."resort_id" is null or "trips"."stay_other" is null);

@@ -7,7 +7,8 @@ import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing, TierTone } from '@/constants/theme';
 import { TIER_LABEL, useResorts } from '@/hooks/use-resorts';
 import { useTheme } from '@/hooks/use-theme';
-import { useTrips } from '@/hooks/use-trips';
+import { STAY_OTHER_MAX, useTrips } from '@/hooks/use-trips';
+import { BOOKING_WINDOW_DAYS, stayKind } from '@/lib/booking';
 import { tapPicked, tapSaved } from '@/lib/haptics';
 import type { Trip } from '@/lib/local-db';
 import { foldForSearch } from '@/lib/search';
@@ -26,6 +27,20 @@ import { foldForSearch } from '@/lib/search';
  * The changeover is stored rather than two date ranges, so the halves cannot
  * contradict each other or leave a gap. See local `SCHEMA_VERSION 11`.
  *
+ * ## Somewhere else
+ *
+ * Not every bed is one of our 35 rows. `resort_id` is a foreign key into the
+ * catalog, so a trip to a rental or a non-Disney hotel could say nothing at
+ * all — and "nothing" already means "not decided yet", so the two were
+ * indistinguishable. `stay_other` is free text for exactly that case.
+ *
+ * **It is not a cosmetic choice, which is why the note appears.** Disney
+ * grants the length-of-stay dining benefit to Disney Resort hotel guests
+ * only: everybody else books one day at a time. Choosing a non-Disney stay
+ * therefore changes the most time-critical thing the app tells anybody, and
+ * it says so here rather than waiting for the booking screen — which is
+ * premium, so a free user would never have been told.
+ *
  * ## This screen can now change the resort at all
  *
  * It could not before. The resort was chosen once in `TripPlanner` and
@@ -38,7 +53,7 @@ export function TripStay({ trip }: { trip: Trip }) {
   const theme = useTheme();
   const router = useRouter();
   const { data: resorts } = useResorts();
-  const { setResort, setSplitStay } = useTrips();
+  const { setResort, setStayOther, setSplitStay } = useTrips();
 
   const [picking, setPicking] = useState<null | 'first' | 'second'>(null);
 
@@ -46,6 +61,10 @@ export function TripStay({ trip }: { trip: Trip }) {
   const first = trip.resort_id ? byId.get(trip.resort_id) ?? null : null;
   const second = trip.resort_id_2 ? byId.get(trip.resort_id_2) ?? null : null;
   const split = !!trip.resort_id_2;
+
+  /** The rule this trip falls under, resolved in the one place that knows
+   *  it. `other` covers a typed stay AND the four partner hotels. */
+  const kind = stayKind(trip, first ?? undefined);
 
   /**
    * The changeover cannot be the first day or the last.
@@ -84,6 +103,18 @@ export function TripStay({ trip }: { trip: Trip }) {
           onPress={() => router.push({ pathname: '/resort/[id]', params: { id: first.id } })}
           onChange={() => setPicking('first')}
         />
+      ) : trip.stay_other ? (
+        /* No `onPress`: there is no resort screen to open, because the whole
+           point of this row is that the catalog has never heard of it. The
+           meta line carries the fact that matters instead of a tier — it is
+           what decides the booking rule below. */
+        <ResortCard
+          name={trip.stay_other}
+          meta="Not a Disney Resort hotel"
+          tone={theme.textFaint}
+          range={null}
+          onChange={() => setPicking('first')}
+        />
       ) : (
         <Pressable
           onPress={() => setPicking('first')}
@@ -91,10 +122,30 @@ export function TripStay({ trip }: { trip: Trip }) {
           style={[styles.dashed, { borderColor: theme.border }]}
         >
           <ThemedText type="small" style={{ color: theme.accentText }}>
-            Choose a resort
+            Choose where you are staying
           </ThemedText>
         </Pressable>
       )}
+
+      {/* ── The rule, stated where the choice is made ──────────────────
+          Free and ungated, deliberately. The booking SCREEN is premium, so
+          a free user who picks a non-Disney hotel would otherwise never
+          learn that their window works differently — and that is the one
+          fact about this choice with a consequence attached. What stays
+          premium is the date and the order, not the rule. */}
+      {kind === 'other' ? (
+        <View
+          style={[
+            styles.note,
+            { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+          ]}
+        >
+          <ThemedText type="small" themeColor="textSecondary">
+            Dining still opens {BOOKING_WINDOW_DAYS} days ahead, but one day at a time
+            — only Disney Resort hotel guests can book a whole stay at once.
+          </ThemedText>
+        </View>
+      ) : null}
 
       {/* Only once there is a first resort: a split stay is a second hotel,
           and offering it before the first is named is offering to fill in
@@ -157,6 +208,16 @@ export function TripStay({ trip }: { trip: Trip }) {
       <ResortSheet
         visible={picking !== null}
         title={picking === 'second' ? 'Second resort' : 'Where are you staying?'}
+        /* A split stay is two CATALOG resorts — the two columns and both
+           server CHECKs are built on `resort_id`, and a typed second hotel
+           would have nowhere to go. So the way out of the catalog is offered
+           on the first stay only. */
+        allowOther={picking === 'first'}
+        onPickOther={async (name) => {
+          setPicking(null);
+          await setStayOther(trip.id, name);
+          tapSaved();
+        }}
         /* The first resort cannot also be the second: the whole point is
            that it is a different hotel, and allowing it would print a move
            to the place you are already in. */
@@ -196,23 +257,34 @@ function ResortCard({
   tone: string;
   /** "3 nights", when the stay is split and the dates are known. */
   range: string | null;
-  onPress: () => void;
+  /** Omitted when there is nothing to open — a typed stay has no screen.
+   *  A Pressable that navigates nowhere is worse than plain text. */
+  onPress?: () => void;
   onChange: () => void;
 }) {
   const theme = useTheme();
+  const body = (
+    <>
+      <ThemedText type="smallBold" numberOfLines={1}>
+        {name}
+      </ThemedText>
+      <ThemedText type="small" themeColor="textFaint" numberOfLines={1}>
+        {range ? `${meta} · ${range}` : meta}
+      </ThemedText>
+    </>
+  );
   return (
     <View
       style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}
     >
       <View style={[styles.bar, { backgroundColor: tone }]} />
-      <Pressable onPress={onPress} accessibilityRole="button" style={styles.cardText}>
-        <ThemedText type="smallBold" numberOfLines={1}>
-          {name}
-        </ThemedText>
-        <ThemedText type="small" themeColor="textFaint" numberOfLines={1}>
-          {range ? `${meta} · ${range}` : meta}
-        </ThemedText>
-      </Pressable>
+      {onPress ? (
+        <Pressable onPress={onPress} accessibilityRole="button" style={styles.cardText}>
+          {body}
+        </Pressable>
+      ) : (
+        <View style={styles.cardText}>{body}</View>
+      )}
       {/* A separate target from the card. Tapping the resort should open the
           resort — that is what it looks like it does — so changing it needs
           its own word rather than stealing the obvious tap. */}
@@ -225,22 +297,64 @@ function ResortCard({
   );
 }
 
+/**
+ * The picker, with a way out of the catalog at the bottom of it.
+ *
+ * One sheet rather than two entry points on the screen behind it. "Where are
+ * you staying" is one question with 36 answers, and splitting it into a
+ * resort button and an Other button makes the caller choose a shape of
+ * answer before giving one.
+ *
+ * The typed half is a MODE of this sheet, not a second modal: a modal opened
+ * from a modal is a stack iOS animates badly and the back gesture handles
+ * worse, and the note under `trip-days.tsx`'s day sheet about the dim being
+ * a sibling applies twice over at two layers deep.
+ */
 function ResortSheet({
   visible,
   title,
   excludeId,
+  allowOther,
   onClose,
   onPick,
+  onPickOther,
 }: {
   visible: boolean;
   title: string;
   excludeId: string | null;
+  allowOther: boolean;
   onClose: () => void;
   onPick: (id: string) => void;
+  onPickOther: (name: string) => void;
 }) {
   const theme = useTheme();
   const { data: resorts } = useResorts();
   const [search, setSearch] = useState('');
+  /**
+   * The half-finished name lives in the sheet, never in the row.
+   *
+   * Same rule as `TimeField`: writing on every keystroke would leave a
+   * partial hotel name on the trip every time somebody opened this and
+   * thought better of it, and "Disn" is a worse record than nothing.
+   */
+  const [typing, setTyping] = useState(false);
+  const [other, setOther] = useState('');
+
+  const closeSheet = () => {
+    setTyping(false);
+    setOther('');
+    setSearch('');
+    onClose();
+  };
+
+  const saveOther = () => {
+    const clean = other.trim();
+    if (!clean) return;
+    setTyping(false);
+    setOther('');
+    setSearch('');
+    onPickOther(clean);
+  };
 
   const matches = useMemo(() => {
     // See `lib/search.ts` — "Disney's" is untypeable against a raw substring.
@@ -250,36 +364,82 @@ function ResortSheet({
       .filter((r) => (q ? foldForSearch(r.name).includes(q) : true));
   }, [resorts, search, excludeId]);
 
+  const field = {
+    color: theme.text,
+    borderColor: theme.border,
+    backgroundColor: theme.backgroundElement,
+  };
+
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={closeSheet}>
+      <Pressable style={styles.backdrop} onPress={closeSheet}>
         <Pressable
           style={[styles.sheet, { backgroundColor: theme.background, borderColor: theme.border }]}
           onPress={() => {}}
         >
           <View style={styles.sheetHead}>
-            <ThemedText type="smallBold">{title}</ThemedText>
-            <Pressable onPress={onClose} accessibilityRole="button" hitSlop={10}>
+            <ThemedText type="smallBold">{typing ? 'Somewhere else' : title}</ThemedText>
+            <Pressable
+              onPress={typing ? () => setTyping(false) : closeSheet}
+              accessibilityRole="button"
+              hitSlop={10}
+            >
               <ThemedText type="small" style={{ color: theme.accentText }}>
-                Close
+                {typing ? 'Back' : 'Close'}
               </ThemedText>
             </Pressable>
           </View>
 
+          {typing ? (
+            <>
+              <TextInput
+                value={other}
+                onChangeText={setOther}
+                placeholder="Hotel, rental or house"
+                placeholderTextColor={theme.textFaint}
+                maxLength={STAY_OTHER_MAX}
+                autoFocus
+                // No autocorrect and no autocapitalise override: a hotel name
+                // is a proper noun the keyboard gets right, and correcting
+                // "Bonnet" to "Bonnie" on a name somebody typed on purpose is
+                // the kind of silent edit nobody checks for.
+                autoCorrect={false}
+                returnKeyType="done"
+                onSubmitEditing={saveOther}
+                style={[styles.search, field]}
+              />
+              <ThemedText type="small" themeColor="textFaint">
+                Dining opens {BOOKING_WINDOW_DAYS} days ahead for everyone, but only
+                Disney Resort hotel guests can book a whole stay in one go.
+              </ThemedText>
+              <Pressable
+                onPress={saveOther}
+                accessibilityRole="button"
+                disabled={!other.trim()}
+                style={[
+                  styles.save,
+                  {
+                    backgroundColor: other.trim() ? theme.accent : theme.backgroundSelected,
+                  },
+                ]}
+              >
+                <ThemedText
+                  type="smallBold"
+                  style={{ color: other.trim() ? theme.onAccent : theme.textFaint }}
+                >
+                  Save
+                </ThemedText>
+              </Pressable>
+            </>
+          ) : (
+            <>
           <TextInput
             value={search}
             onChangeText={setSearch}
             placeholder="Search resorts"
             placeholderTextColor={theme.textFaint}
             autoCorrect={false}
-            style={[
-              styles.search,
-              {
-                color: theme.text,
-                borderColor: theme.border,
-                backgroundColor: theme.backgroundElement,
-              },
-            ]}
+            style={[styles.search, field]}
           />
 
           <ScrollView style={styles.list} keyboardShouldPersistTaps="handled">
@@ -322,6 +482,32 @@ function ResortSheet({
               ))
             )}
           </ScrollView>
+
+          {/* Below the list, not above it. The catalog is the answer for all
+              but a few trips, and an "it's not on here" row at the top is
+              the first thing read by everybody who did not need it. */}
+          {allowOther ? (
+            <Pressable
+              onPress={() => setTyping(true)}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.otherRow,
+                {
+                  borderColor: theme.border,
+                  backgroundColor: pressed ? theme.backgroundSelected : 'transparent',
+                },
+              ]}
+            >
+              <ThemedText type="small" style={{ color: theme.accentText }}>
+                Somewhere else
+              </ThemedText>
+              <ThemedText type="small" themeColor="textFaint">
+                A hotel, rental or house that is not on this list
+              </ThemedText>
+            </Pressable>
+          ) : null}
+            </>
+          )}
         </Pressable>
       </Pressable>
     </Modal>
@@ -406,4 +592,23 @@ const styles = StyleSheet.create({
   },
   optionBar: { width: 3, alignSelf: 'stretch' },
   optionText: { flex: 1, paddingVertical: Spacing.two + 2, paddingHorizontal: Spacing.three, gap: 1 },
+  otherRow: {
+    gap: 1,
+    paddingVertical: Spacing.two + 2,
+    paddingHorizontal: Spacing.three,
+    borderRadius: Radius.medium,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+  },
+  save: {
+    alignItems: 'center',
+    paddingVertical: Spacing.three,
+    borderRadius: Radius.medium,
+  },
+
+  note: {
+    padding: Spacing.three,
+    borderRadius: Radius.medium,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
 });

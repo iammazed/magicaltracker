@@ -22,7 +22,7 @@ import { seedCatalogIfNeeded, syncCatalogSchema } from '@/lib/catalog-db';
 export const DATABASE_NAME = 'magicaltracker.db';
 
 /** Bump when the schema below changes, and add a matching step in migrate(). */
-const SCHEMA_VERSION = 12;
+const SCHEMA_VERSION = 13;
 
 export async function migrate(db: SQLiteDatabase) {
   // WAL keeps reads fast while a write is in flight, which matters when the
@@ -389,6 +389,42 @@ export async function migrate(db: SQLiteDatabase) {
     version = 12;
   }
 
+  if (version < 13) {
+    await db.execAsync(`
+      -- Where you are staying when it is not one of ours.
+      --
+      -- \`resort_id\` is a foreign key into the catalog, so until now a trip
+      -- could name one of the 35 resorts or name nothing — and nothing also
+      -- means "not decided yet". A guest in a rental on 192, or at a
+      -- non-Disney hotel, had no way to record where they were sleeping, and
+      -- the app could not tell "somewhere else" from "not sure yet".
+      --
+      -- ## It is not cosmetic: it decides when dining opens
+      --
+      -- Disney lets a Disney Resort hotel guest book their whole stay from
+      -- the sixty-day mark; everybody else books one day at a time. So the
+      -- answer to "where are you staying" is the input to the single most
+      -- time-critical thing this app tells anybody. See \`StayKind\` in
+      -- \`src/lib/booking.ts\`.
+      --
+      -- ## Free text, and mutually exclusive with \`resort_id\`
+      --
+      -- No catalog row, because a place one person slept once has no tier,
+      -- no transport and no coordinates worth keeping — and a non-Disney bed
+      -- in \`catalog_resorts\` would land in the passport's resort
+      -- denominator, which counts \`disney-owned\` rows and is supposed to
+      -- stay reachable.
+      --
+      -- The server CHECK \`trips_one_place_to_sleep\` refuses a row holding
+      -- both. SQLite cannot add a CHECK by ALTER, so the guarantee here is
+      -- the writer: \`setResort\` and \`setStayOther\` each clear the other
+      -- column in the same UPDATE, so neither can leave the pair in a state
+      -- the server will reject on the next push.
+      ALTER TABLE trips ADD COLUMN stay_other TEXT;
+    `);
+    version = 13;
+  }
+
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 
   // The catalog tables are NOT governed by the ladder above, and must not be.
@@ -449,6 +485,14 @@ export type Trip = {
   resort_id_2: string | null;
   /** YYYY-MM-DD: the day you check in to `resort_id_2`. */
   resort_switch_on: string | null;
+  /**
+   * A place to sleep that is not in the catalog — a non-Disney hotel, a
+   * rental, a spare room. Mutually exclusive with `resort_id`: both null
+   * means nowhere has been decided yet, which is a third state and not the
+   * same as either. It decides the dining window, so `stayKind` in
+   * `src/lib/booking.ts` is the only thing that should interpret it.
+   */
+  stay_other: string | null;
   note: string | null;
   created_at: string;
   updated_at: string;

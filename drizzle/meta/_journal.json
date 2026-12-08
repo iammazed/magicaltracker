@@ -92,6 +92,13 @@
       "when": 1796602792638,
       "tag": "0012_spend_cents",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796699071355,
+      "tag": "0013_stay_other",
+      "breakpoints": true
     }
   ]
 }

@@ -214,6 +214,34 @@ export const trips = pgTable(
      *  than two ranges means the halves cannot contradict or leave a gap. */
     resortSwitchOn: date('resort_switch_on'),
 
+    /**
+     * Where you are staying when it is NOT one of the resorts in the catalog
+     * — a non-Disney hotel, an Airbnb, a relative's spare room.
+     *
+     * **Free text, because the whole point is that there is no row for it.**
+     * `resort_id` is a real foreign key into `resorts`, so a trip to a rental
+     * on Highway 192 had no way to say so at all: the only options were one
+     * of 35 catalog rows or nothing, and nothing also means "not decided
+     * yet". Those are different facts and the app could not tell them apart.
+     *
+     * Not a second catalog table, and not a `resorts` row with a flag. A
+     * place one person slept once has no coordinates worth storing, no tier,
+     * no transport and no business in a catalog that drives the passport —
+     * resort coverage counts `disney-owned` rows, and an Airbnb appearing in
+     * that denominator would make 100% unreachable for everybody.
+     *
+     * **It changes the booking rule, which is the reason it is worth a
+     * column rather than a note.** Disney grants the length-of-stay dining
+     * benefit to Disney Resort hotel guests; everybody else books one day at
+     * a time. See `src/lib/booking.ts`, where that is `StayKind`.
+     *
+     * No length CHECK and no not-blank CHECK, for `spend_cents`' reason: a
+     * server-side limit on something somebody typed degrades to a push that
+     * fails forever on a row that looks saved. The client caps the length and
+     * stores NULL rather than an empty string.
+     */
+    stayOther: text('stay_other'),
+
     note: text('note'),
 
     ...timestamps,
@@ -235,6 +263,22 @@ export const trips = pgTable(
     check(
       'trips_split_needs_date',
       sql`(${t.resortId2} is null) = (${t.resortSwitchOn} is null)`,
+    ),
+
+    /**
+     * You sleep in one place at a time. A row naming both a catalog resort
+     * and a typed one is a row where two screens will disagree about where
+     * somebody is staying, and `stayKind` would have to pick a winner.
+     *
+     * The client cannot produce it — `setResort` and `setStayOther` each
+     * clear the other column in the same statement — so this is the same
+     * belt-and-braces as the split checks above, for the same reason: RLS
+     * lets an authenticated request POST at Postgres directly, and the app
+     * is not the only possible writer.
+     */
+    check(
+      'trips_one_place_to_sleep',
+      sql`${t.resortId} is null or ${t.stayOther} is null`,
     ),
 
     ownRowsOnly('trips'),

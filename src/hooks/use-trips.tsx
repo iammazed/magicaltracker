@@ -17,6 +17,18 @@ import {
 } from '@/lib/local-db';
 
 /**
+ * The longest name we keep for a stay that is not in the catalog.
+ *
+ * Capped on the CLIENT and nowhere else, which is the lesson `spend_cents`
+ * paid for: a CHECK in Postgres on something somebody typed turns one long
+ * hotel name into a row that looks saved on the phone and is rejected on
+ * every push for the rest of its life. 80 characters fits every real hotel
+ * name — "Signia by Hilton Orlando Bonnet Creek" is 37 — and the field is
+ * one line, so it is a limit nobody meets by accident.
+ */
+export const STAY_OTHER_MAX = 80;
+
+/**
  * Trips and the planning list.
  *
  * A trip is the spine of the app: it is what a countdown counts down to, what
@@ -137,13 +149,63 @@ function useTripsStore() {
           tripId,
         );
       } else {
+        /**
+         * `stay_other` goes with it. The server CHECK
+         * `trips_one_place_to_sleep` refuses a row holding both, so leaving
+         * a typed hotel behind would produce exactly the failure the split
+         * columns taught us about: a row that looks saved on the phone and
+         * is rejected on every push for the rest of its life. It is also
+         * right on its own terms — picking Poly means you are not at the
+         * Airbnb any more.
+         */
         await db.runAsync(
-          'UPDATE trips SET resort_id = ?, updated_at = ?, synced_at = NULL WHERE id = ?',
+          `UPDATE trips
+              SET resort_id = ?, stay_other = NULL,
+                  updated_at = ?, synced_at = NULL
+            WHERE id = ?`,
           resortId,
           now,
           tripId,
         );
       }
+      await refresh();
+    },
+    [db, refresh],
+  );
+
+  /**
+   * Somewhere that is not in the catalog: a non-Disney hotel, a rental, a
+   * spare room.
+   *
+   * **This is the only way a trip can say where somebody is sleeping when
+   * the answer is not one of our 35 rows.** `resort_id` is a foreign key, so
+   * before this the choices were a catalog resort or nothing — and nothing
+   * already means "not decided yet", so the app could not tell an Airbnb
+   * from an undecided trip. They are different facts and only one of them
+   * changes the dining window.
+   *
+   * Clears `resort_id` and the whole split with it, for `setResort`'s
+   * reasons doubled: `trips_one_place_to_sleep` refuses a row naming two
+   * places, and `trips_split_needs_first` refuses a second resort without a
+   * first. Both would be a row that syncs forever and fails every time.
+   *
+   * Stores NULL for anything blank rather than an empty string. `''` and
+   * NULL would be two spellings of "nowhere recorded", and the one thing
+   * every reader of this column does is test it for truthiness.
+   */
+  const setStayOther = useCallback(
+    async (tripId: string, name: string | null) => {
+      const clean = (name ?? '').trim().slice(0, STAY_OTHER_MAX) || null;
+      const now = new Date().toISOString();
+      await db.runAsync(
+        `UPDATE trips
+            SET stay_other = ?, resort_id = NULL, resort_id_2 = NULL,
+                resort_switch_on = NULL, updated_at = ?, synced_at = NULL
+          WHERE id = ?`,
+        clean,
+        now,
+        tripId,
+      );
       await refresh();
     },
     [db, refresh],
@@ -356,6 +418,7 @@ function useTripsStore() {
     addTrip,
     deleteTrip,
     setResort,
+    setStayOther,
     setSplitStay,
     addPlan,
     setPlanDay,
