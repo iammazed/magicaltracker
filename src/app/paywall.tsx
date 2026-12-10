@@ -6,6 +6,7 @@ import type { PurchasesPackage } from 'react-native-purchases';
 import { SkyCard, Stars } from '@/components/sky-card';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { PRIVACY_URL, TERMS_URL } from '@/constants/links';
 import { Radius, Spacing } from '@/constants/theme';
 import {
   FEATURE_COPY,
@@ -314,7 +315,7 @@ export default function PaywallScreen() {
           </ThemedText>
           <View style={styles.legalLinks}>
             <Pressable
-              onPress={() => void Linking.openURL('https://magicaltracker.com/terms')}
+              onPress={() => void Linking.openURL(TERMS_URL)}
               accessibilityRole="link"
               hitSlop={8}
             >
@@ -326,7 +327,7 @@ export default function PaywallScreen() {
               ·
             </ThemedText>
             <Pressable
-              onPress={() => void Linking.openURL('https://magicaltracker.com/privacy')}
+              onPress={() => void Linking.openURL(PRIVACY_URL)}
               accessibilityRole="link"
               hitSlop={8}
             >

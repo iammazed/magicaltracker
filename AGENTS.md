@@ -1369,6 +1369,29 @@ in the text case. The two share paths on this screen genuinely use different API
 render it — `**EPCOT**` would arrive with the asterisks. Two leading spaces and a bullet survive
 everywhere.
 
+**The last line carries the domain, and it is the only line written for somebody without the
+app.** This output is the best acquisition surface the app has — it is read in the group chat
+where the trip is being organised, by people who have never heard of MagicalTracker, which is the
+whole reason a plain-text output exists alongside the poster. For a long time it signed off
+`Planned with MagicalTracker` and gave them nowhere to go: a signature with no door beside it.
+
+The domain is **bare, with no scheme**, because Messages, WhatsApp and Mail all autolink a bare
+domain with a known TLD and a visible `https://` is noise in a message somebody is reading for
+the restaurant names. **Nothing follows it on the line**, since some clients swallow a trailing
+full stop into the link.
+
+It comes from `SITE_DOMAIN` in `src/constants/links.ts`, which exists because the domain was
+spelled out at five call sites in `settings` and `paywall` before this needed a sixth. That file
+**imports nothing**, deliberately: `src/constants/theme.ts` pulls in `react-native`, so it cannot
+be read by `trip-share.ts`, which is pure and tested headlessly with `tsx`. Same rule as
+`calendar.ts` and `clock.ts`.
+
+**What the link lands on is a separate question from whether to send it.** As of 2026-12-10 the
+site's hero carries a static gold `Coming to the App Store` pill — not a link, no App Store id,
+no email capture — so the page explains the app and offers no way to get it. That is a decision
+for `web/app/page.tsx` and not a reason to withhold the domain, but the two should not drift: the
+day the App Store listing goes live, that pill is the thing to change.
+
 **Spacing differs between the two text shapes, deliberately.** With the dining list on, each day
 is a block and a blank line separates the blocks. With it off, every day is one line and the same
 blank lines would double the length of the message for nothing. The right spacing depends on what

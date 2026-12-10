@@ -1,3 +1,4 @@
+import { SITE_DOMAIN } from '@/constants/links';
 import { datesBetween, formatRange, parseISO } from '@/lib/calendar';
 import { byTimeThenName, formatTime } from '@/lib/clock';
 import type { DayKind, Trip, TripDay, TripPlan } from '@/lib/local-db';
@@ -272,7 +273,23 @@ export function itineraryText(it: Itinerary, { includeDining }: { includeDining:
   out.push('');
   // The legend only earns its line when there is something ticked to explain.
   if (includeDining && it.bookedCount > 0) out.push('✓ booked');
-  out.push('Planned with MagicalTracker');
+  /**
+   * The one line in this output written for somebody who does not have the
+   * app.
+   *
+   * This text is the best acquisition surface the app has: it lands in the
+   * group chat where the trip is actually being organised, and it is read by
+   * people who have never heard of MagicalTracker — which is the whole
+   * reason the plain-text output exists alongside the poster. It said
+   * "Planned with MagicalTracker" and gave them nowhere to go, which is a
+   * signature with no door next to it.
+   *
+   * Bare domain, no scheme: Messages, WhatsApp and Mail all autolink it, and
+   * nothing follows it on the line, because a full stop after a URL gets
+   * swallowed into the link by some clients. Plain text, never Markdown, for
+   * the reason recorded at the top of this file.
+   */
+  out.push(`Planned with MagicalTracker · ${SITE_DOMAIN}`);
 
   return out.join('\n');
 }

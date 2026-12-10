@@ -20,6 +20,7 @@ import { Section } from '@/components/section';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Wordmark } from '@/components/wordmark';
+import { PRIVACY_URL, SUPPORT_URL, TERMS_URL } from '@/constants/links';
 import { Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useCatalog } from '@/hooks/use-catalog';
@@ -379,17 +380,17 @@ export default function SettingsScreen() {
             <Row
               glyph={g('hand.raised', 'privacy_tip')}
               label="Privacy policy"
-              onPress={() => void Linking.openURL('https://magicaltracker.com/privacy')}
+              onPress={() => void Linking.openURL(PRIVACY_URL)}
             />
             <Row
               glyph={g('doc.text', 'description')}
               label="Terms of use"
-              onPress={() => void Linking.openURL('https://magicaltracker.com/terms')}
+              onPress={() => void Linking.openURL(TERMS_URL)}
             />
             <Row
               glyph={g('questionmark.circle', 'help_outline')}
               label="Support"
-              onPress={() => void Linking.openURL('https://magicaltracker.com/support')}
+              onPress={() => void Linking.openURL(SUPPORT_URL)}
             />
           </Group>
           {/* Stated in every build, not just dev, because the failure this
