@@ -103,6 +103,7 @@ export const STAY_CHALLENGE_IDS = [
  */
 export const QUEST_CHALLENGE_IDS = [
   'park-hopper',
+  'meet-mickey',
   'transportation',
   'fireworks',
   'epcot-festivals',
@@ -918,6 +919,60 @@ export function usePassport() {
     };
 
     /**
+     * Mickey, in all four theme parks.
+     *
+     * **Fully manual, and every step starts `false` — the app cannot see any
+     * part of this.** That needs saying because it looks half-observable at
+     * first glance: the catalog carries `is_character_dinner_dining`,
+     * `is_character_breakfast_dining` and a `character-dining` tag, so "they
+     * logged a character meal at EPCOT" looks like it ought to tick EPCOT
+     * off. It does not, for two reasons that are both in the data.
+     *
+     * Of the thirteen character venues, only five are in a park at all —
+     * Tusker House, Akershus, Garden Grill, Hollywood & Vine and, in Magic
+     * Kingdom, Cinderella's Royal Table and The Crystal Palace. The other
+     * eight are at resorts, which is where most of the Mickey meals actually
+     * are: Chef Mickey's is at the Contemporary and Topolino's is at the
+     * Riviera, and neither is in a park.
+     *
+     * And **nothing in the catalog records WHICH characters turn up.** The
+     * flags say a character meal, not whose. Akershus is princesses,
+     * Cinderella's Royal Table is princesses, The Crystal Palace is Pooh and
+     * Story Book Dining is Snow White — so scoring this off the character
+     * flags would tick Magic Kingdom for somebody who sat down with Winnie
+     * the Pooh and never saw Mickey. A per-character column is the only thing
+     * that would fix it, and that is a catalog of meet-and-greets rather than
+     * a column.
+     *
+     * Seeing him in a park is mostly not a meal anyway — it is a queue at a
+     * meet-and-greet, a parade, or a stage show, none of which leave a row
+     * behind. Same case as the nighttime shows, and the same answer.
+     *
+     * **The steps name the park and nothing else.** Where to find him is the
+     * one fact worth adding and is the one fact that goes stale: his
+     * meet-and-greet locations move, several have moved more than once, and
+     * the live times are in Disney's own app. A location typed in here would
+     * be wrong within a season and nothing in this repo would catch it.
+     *
+     * Not tiered. Four steps, for `fireworksChallenge`'s reason — a ladder
+     * with bronze on it is three badges over a list you can read at a glance.
+     */
+    const mickeyChallenge = (): Challenge =>
+      fromSteps(
+        'meet-mickey',
+        'Meeting Mickey',
+        'See Mickey Mouse in all four theme parks.',
+        PARKS.map((p) => ({
+          id: p,
+          label: areaNames[p] ?? titleCase(p),
+          done: false,
+          venueId: null,
+        })),
+        false,
+        true,
+      );
+
+    /**
      * Every way of getting around the property.
      *
      * A resort counts as REACHED if you stayed there or ate there, because
@@ -1214,6 +1269,7 @@ export function usePassport() {
       // In `QUEST_CHALLENGE_IDS` order, because that is the order the
       // passport page prints them in and two orderings would drift.
       parkHopperChallenge(),
+      mickeyChallenge(),
       transportChallenge(),
       fireworksChallenge(),
       festivalChallenge(),

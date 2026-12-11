@@ -19,7 +19,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { tapPicked, tapSaved } from '@/lib/haptics';
 
 /**
- * What the tappable circles are, on the six challenges that have them.
+ * What the tappable circles are, on the quests that have them.
  *
  * This used to explain WHY the app cannot observe these — "the app can only
  * see what you log, and this one happens away from the table" — which is true,
@@ -28,7 +28,7 @@ import { tapPicked, tapSaved } from '@/lib/haptics';
  * explanation was three lines of prose above a list of rows that each already
  * carry a circle, so it pushed the thing it was describing off the screen.
  *
- * Keyed by id because one of the six asks for something more specific than a
+ * Keyed by id because one of them asks for something more specific than a
  * row: a month is not a place you went, so "tap a row" leaves out the only
  * fact that makes the tick meaningful.
  */

@@ -834,6 +834,65 @@ covers: `Paradiso 37 Taste ofd America`, `Swirsl on the Water`, `Ghiradelli`, `D
 `Wetzel's PretzelsKiosk`, `Carousel Cafe` (Carousel Coffee), and a row whose id is
 `chip-n-dale-deli` that was named Cafe.
 
+### The reservations audit, 2026-12-11
+
+Reported from use: somebody filtered the Dining list by **No reservations needed** and **The Beak
+and Barrel** came back, which requires them. All 401 rows were then checked against Disney's own
+page. **Five were wrong, all in the same direction** — tagged walk-up when Disney says to book:
+`beak-and-barrel`, `olivias-cafe`, `the-turf-club-bar-and-grill`, `booatwrights-dining-hall`,
+`boma-flavors-of-africa`. Nothing was wrong in the other direction.
+
+**What the column means is fixed by the filter copy, not by the column name.** `filters.tsx`
+offers "No reservations needed" and the comment beside it says the question is "where can I just
+turn up". So `FALSE` is a promise that walk-ups work, and the test is Disney's own wording:
+**required or recommended → `TRUE`; merely bookable → `FALSE`.**
+
+That distinction is most of the audit. **`acceptsReservations: true` in Disney's JSON-LD is NOT
+the signal** — it says a table can be booked, not that one is needed, and 18 rows carry it with
+no recommendation anywhere on the page. Geyser Point, The Fountain, Three Bridges and Nomad
+Lounge are all bookable and none is a venue Disney tells you to book; they stay `FALSE`. Use the
+prose.
+
+**Raw bytes and a regex, for the name audit's reason and one more.** The claim being checked is
+Disney's own sentence, and a fetch tool that renders a page through a model cannot be quoted on a
+sentence. The pages are also Angular, so the wording sits in markup no summary preserves.
+
+**Two detector faults, and both reported the OPPOSITE of the page.** Keep them in mind for any
+future pass, because each one produced a confident, wrong, quotable result:
+
+1. **Negation.** `reservations are required` matches inside Sanaa's "**No** reservations are
+   required to begin the day's adventure". The catalog was right and the detector called it a
+   bug. Every match now has to survive a look at the dozen characters in front of it.
+2. **Boilerplate that ends in the phrase being searched for.** Every in-park table-service page
+   carries "To dine at an in-park table-service restaurant, a confirmed dining reservation for
+   the total number of Guests—regardless of age—**is highly recommended**." Cutting the opening
+   clause left the tail behind, which then matched — inflating the positives by ten and naming
+   Nomad Lounge as a venue Disney recommends booking. **Cut the whole sentence, not the clause
+   you recognised.**
+
+Both were caught by reading the quoted sentence for every hit rather than trusting the verdict
+column. A detector that reports a verdict without the words it rested on cannot be checked.
+
+**`check-catalog-sync.mjs` is what makes a catalog edit finished.** Five flipped booleans in the
+CSV are not live: devices read Supabase, so `npm run db:import` has to follow, and until it does
+a refresh *undoes* the fix on any device that got it from the app bundle. The check named exactly
+the five fields and nothing else, which is also how you confirm an import is bounded before
+running it.
+
+Three things the crawl turned up that are NOT about reservations and are not fixed here:
+
+- **67 rows carry `/en_CA/` menu URLs** (105 URLs in all), so those rows open Disney's Canadian
+  locale page. Harmless to the audit — the wording is the same and the fetch normalises it away —
+  and wrong for a US user tapping a menu link.
+- **`scat-cats-club-cafe` now redirects to `beignet-cafe`.** Both Scat Cat's rows are already
+  `temporarily-closed`; the redirect suggests it reopened renamed, which is a name-and-status
+  question rather than this one. `diamond-horseshoe` has simply moved slug, to
+  `diamond-horseshoe-lounge`.
+- **Five rows have no page to check** and stay as they are: `lava-lounge-rainforest-cafe`,
+  `macguffins`, `lagoon-games-lanes-and-eats`, `food-by-swedish-chef`, `lets-go-slurpin`. All are
+  lounges or quick service, so `FALSE` is the safe value. The other 22 page-less rows are
+  ticketed events, already `TRUE`, and correctly so.
+
 ## Auth
 
 **Guest mode is the default and stays first-class.** Everything works with no account. Signing in
@@ -1392,6 +1451,16 @@ no email capture — so the page explains the app and offers no way to get it. T
 for `web/app/page.tsx` and not a reason to withhold the domain, but the two should not drift: the
 day the App Store listing goes live, that pill is the thing to change.
 
+**The plan for that pill is now decided, in two stages (2026-12-11).** At the next beta it becomes
+a **public TestFlight link**, so the domain in every shared itinerary lands on a page that can
+actually hand somebody the app while it is still in beta. At launch it becomes the App Store
+button, with an **email capture** alongside it for the people who arrive before then. Both stages
+are a site deploy and touch no app code.
+
+`ascAppId 6824630095` is already in `eas.json`, so the App Store URL is predictable — and it
+**404s until the app is actually released**, which is why it is not wired up ahead of time. Do
+not pre-empt stage two by pointing the pill at a listing that does not exist yet.
+
 **Spacing differs between the two text shapes, deliberately.** With the dining list on, each day
 is a block and a blank line separates the blocks. With it off, every day is one line and the same
 blank lines would double the length of the message for nothing. The right spacing depends on what
@@ -1668,6 +1737,36 @@ the gap.
 same question: someone who genuinely skipped would otherwise be asked again on every launch.
 
 ---
+
+### Meeting Mickey, and why the character flags cannot score it
+
+Added 2026-12-11 as `meet-mickey`, a seventh quest: see Mickey in all four theme parks. Four
+steps, one per park, fully manual — every step starts `false` and only a tick moves it.
+
+**It looks half-observable and is not, for two reasons that are both in the data.** The catalog
+carries `is_character_dinner_dining`, `is_character_breakfast_dining` and a `character-dining`
+tag, so "they logged a character meal at EPCOT" looks like it should tick EPCOT off. But of the
+thirteen character venues only five are in a park at all — most of the Mickey meals are at
+resorts, Chef Mickey's at the Contemporary and Topolino's at the Riviera. And **nothing records
+WHICH characters turn up**: Akershus and Cinderella's Royal Table are princesses, The Crystal
+Palace is Pooh, Story Book Dining is Snow White. Scoring this off the flags would tick Magic
+Kingdom for somebody who sat down with Winnie the Pooh and never saw Mickey. Fixing that needs a
+per-character column, which is a catalog of meet-and-greets rather than a column.
+
+Seeing him is mostly not a meal anyway — a queue, a parade or a stage show, none of which leave a
+row behind. Same case as `NIGHTTIME_SHOWS` and the same answer.
+
+**The steps name the park and nothing else, deliberately.** Where to find him is the one fact
+worth adding and the one fact that goes stale: his meet-and-greet locations move, and the live
+times are in Disney's own app. A location typed in here would be wrong within a season and
+nothing in this repo would catch it. This is the opposite call from the Monorail Bar Crawl, which
+names its resorts — the difference is that a resort does not move and a character does.
+
+Adding it needed **no migration**: `challenge_marks` keys on free-form `(challenge_id, step_id)`
+text with no whitelist, and every passport count is derived from `challenges.length`. The site's
+"more than thirty stamps" copy also stays true. Two comments in `challenge/[id].tsx` said "the
+six challenges that have them" and now say "the quests", because a hardcoded count of the manual
+set had already gone stale once by being written down.
 
 **Large challenges are tiered** — Bronze 25%, Silver 50%, Gold 75%, Platinum 100% — because "4
 of 61" reads as hopeless where "16 more for Silver" reads as a next step. Pavilion challenges
