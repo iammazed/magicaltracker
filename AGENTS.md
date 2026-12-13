@@ -1709,7 +1709,7 @@ build 9) to `80d2e5887ec3…` (140 sources), the new ones being `node_modules/ex
 reach a phone over the air; build 10 is what carries them.
 
 **Which creates an ordering trap worth reading before publishing anything**, and the widget has
-since made it worse rather than different — the fingerprint is now `611c5d6d…`, and reminders,
+since made it worse rather than different — the fingerprint is now `24e07a25…`, and reminders,
 the rating prompt and the widget all ride build 10 together.
 
 **The trap did not fire, and that is confirmed rather than assumed.** An earlier note here said
@@ -1721,7 +1721,7 @@ reached every phone on build 9. Nothing is sitting unpublished, and there is not
 build 10.
 
 The trap itself is still real and is the thing to remember: `npm run update:prod` from a tree with
-these three packages installed would publish against `611c5d6d…`, which **no existing binary can
+these three packages installed would publish against `24e07a25…`, which **no existing binary can
 see**. Build 9 phones would check in, be told there is nothing for them, and keep the JS they have
 — while the publish reported a perfectly healthy update group. The fingerprint is read from
 `node_modules`, so checking out an older commit is not enough to get back to a publishable tree;
@@ -1940,15 +1940,58 @@ source and one more thing to explain.
   design wants a bare numeral at 42pt and `Day 3` during the trip. Worth remembering as the
   cheaper option if the timeline ever becomes a problem.
 
+### Build 10 failed first, on a nested copy of `@expo/ui`
+
+The first attempt died in the Xcode step with two Swift errors:
+
+    cannot find type 'WidgetKitModifiers' in scope
+    type 'ViewModifierRegistry' has no member 'widgetKit'
+
+**Nothing was wrong with this app's code, and nothing was wrong with `node_modules` either.** The
+chain:
+
+- `npx expo install expo-widgets` installed **57.0.28**, which is NEWER than the `~57.0.20` that
+  `expo@57.0.24`'s own `bundledNativeModules.json` pins. Worth knowing on its own: `expo install`
+  does not always land on the SDK's pinned version.
+- `expo-widgets@57.0.28` declares `"@expo/ui": "~57.0.26"` as a real dependency, and
+  `ios/Widgets/WidgetModifiers.swift` assigns `ViewModifierRegistry.widgetKit`, a symbol
+  `@expo/ui` only grew in 57.0.26.
+- This repo already pinned `@expo/ui` at `~57.0.19` — the SDK's number — so npm hoisted 57.0.19 to
+  the root and nested a correct 57.0.26 under `node_modules/expo-widgets/node_modules/`.
+
+So JS resolution was right: `expo-widgets` imported the 57.0.26 beside it. **CocoaPods is not
+npm.** Autolinking resolves ONE pod per native module, it took the hoisted root 57.0.19, and the
+Swift in the newer `expo-widgets` referenced types that pod does not contain.
+
+**The general rule, which is the thing to keep:** for a JS-only package a nested duplicate is
+invisible and harmless. For a package with native code it is **fatal and invisible until the build
+machine compiles it** — and the error names a Swift symbol, which looks like a bug in the library
+rather than a version skew in your own tree. When an Xcode step fails on a missing type from an
+Expo package, check for a nested copy of the package that defines it before anything else:
+
+    ls node_modules/<dep>/node_modules            # a nested native module is the suspect
+
+The fix was raising the root pin to `~57.0.26`, which **still satisfies the SDK's own `~57.0.19`**
+— a tilde on a patch version allows anything below 57.1.0 — so nothing was forced out of the SDK's
+supported range, and npm then deduped the nested copy away. Verified afterwards that exactly one
+`@expo/ui` remains and that it carries both `WidgetKitModifiers.swift` and
+`public static var widgetKit: WidgetKitModifiers?`.
+
+This is also why the upgrade was the right direction rather than downgrading `expo-widgets`: the
+widget uses `containerBackground` and `widgetURL`, and both go through that same `widgetKit`
+registry. Pinning `expo-widgets` back to 57.0.20 to match an older `@expo/ui` would have given up
+the gradient and the tappable widget to avoid changing one line in `package.json`.
+
 ### The fingerprint, and build 10
 
 `expo-widgets` and `@expo/ui`'s iOS directory are both native, and `app.json` gained two plugin
 entries, so this moved the runtime version again — **`80d2e5887ec3...` (140 sources) to
-`611c5d6de4a8...` (166 sources)**. The new sources are `node_modules/@expo/ui/ios`,
+`24e07a25fc05...` (166 sources)**. The new sources are `node_modules/@expo/ui/ios`,
 `node_modules/expo-widgets/ios`, the twenty-odd files of that package's config plugin,
 `plugins/with-no-aps-environment.js`, `expoConfig`, and `expoAutolinkingConfig:ios` rehashing.
-(`4e0a550419bc...` at 165 sources was the reading before the local plugin was added, and never
-corresponded to a build — recorded here only so it is not mistaken for one later.)
+(Two earlier readings never corresponded to a build and are recorded only so they are not
+mistaken for one later: `4e0a550419bc...` at 165 sources, before the local config plugin, and
+`611c5d6de4a8...` at 166, before `@expo/ui` was raised to 57.0.26.)
 
 Which means **reminders, the rating prompt and the widget are all on build 10 together**, and the
 ordering trap recorded under Asking for a rating now covers three features rather than two. It
