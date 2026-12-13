@@ -20,7 +20,10 @@ import { Radius, Spacing } from '@/constants/theme';
 import { usePremium } from '@/hooks/use-premium';
 import { useTheme } from '@/hooks/use-theme';
 import { useVisits } from '@/hooks/use-visits';
+import { useSQLiteContext } from 'expo-sqlite';
+
 import { tapSaved } from '@/lib/haptics';
+import { askAfterLogging } from '@/lib/review';
 import { jsonList, todayISO } from '@/lib/local-db';
 import { parseMoney, spendInput } from '@/lib/money';
 import { importPhoto } from '@/lib/photos';
@@ -42,6 +45,7 @@ export default function LogVisitScreen() {
   }>();
   const router = useRouter();
   const theme = useTheme();
+  const db = useSQLiteContext();
   const { visits, addVisit, updateVisit } = useVisits();
   const { isPremium } = usePremium();
 
@@ -187,6 +191,15 @@ export default function LogVisitScreen() {
     // rare enough that the first tester assumed they were broken.
     tapSaved();
     router.back();
+
+    /**
+     * A NEW visit is a completed signature interaction and may earn a rating
+     * prompt; an edit is not. Correcting a date is maintenance, and asking
+     * somebody to rate the app because they fixed a typo is exactly the
+     * "don't spam the user" Apple's guidance warns about. Never awaited — a
+     * review prompt must not be able to delay or fail a save.
+     */
+    if (!existing) void askAfterLogging(db);
   };
 
   // Only reachable if the row vanished between the tap and this mount.

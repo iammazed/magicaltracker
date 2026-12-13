@@ -17,6 +17,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View, useColorScheme } from 'r
 
 import { AchievementBanner } from '@/components/achievement-banner';
 import { UpdateBanner } from '@/components/update-banner';
+import { WidgetSync } from '@/components/widget-sync';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { AchievementsProvider } from '@/hooks/use-achievements';
 import { AuthProvider } from '@/hooks/use-auth';
@@ -26,6 +27,7 @@ import { CatalogFiltersProvider } from '@/hooks/use-catalog-filters';
 import { ChallengeMarksProvider } from '@/hooks/use-challenge-marks';
 import { NearbyProvider } from '@/hooks/use-nearby';
 import { PremiumProvider } from '@/hooks/use-premium';
+import { RemindersProvider } from '@/hooks/use-reminders';
 import { ProfileProvider } from '@/hooks/use-profile';
 import { SyncProvider } from '@/hooks/use-sync';
 import { TripsProvider } from '@/hooks/use-trips';
@@ -112,11 +114,26 @@ function RootLayout() {
           <ChallengeMarksProvider>
           <TripsProvider>
             <SyncProvider>
+            {/* Below TripsProvider and the catalog, which are its two inputs
+                — it schedules from trip dates and needs a resort's
+                `ownership` to know which of Disney's two booking rules
+                applies. Below SyncProvider too, so a trip pulled from
+                another phone is reminded about: the reconcile is keyed on
+                the trips array, which a pull refreshes. */}
+            <RemindersProvider>
             {/* Inside the catalog and visit stores, because it derives
                 milestones from both. */}
             <AchievementsProvider>
         <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
           <AnimatedSplashOverlay />
+          {/* Renders nothing; it keeps the home screen widget's timeline in
+              step with the trips on the device. Sits here because it needs
+              TripsProvider and the resort catalog above it, and SyncProvider
+              too — a trip pulled from another phone has to reach the widget,
+              and the reconcile is keyed on the trips array a pull refreshes.
+              Exactly the placement RemindersProvider needs, for the same
+              reasons. */}
+          <WidgetSync />
             <Stack
               screenOptions={{
                 /**
@@ -224,6 +241,7 @@ function RootLayout() {
             <UpdateBanner />
         </ThemeProvider>
             </AchievementsProvider>
+            </RemindersProvider>
             </SyncProvider>
           </TripsProvider>
           </ChallengeMarksProvider>

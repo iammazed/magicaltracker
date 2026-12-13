@@ -1585,6 +1585,376 @@ Settings path instead of offering a button that would do nothing.
 
 ---
 
+## Reminders
+
+`src/lib/reminders.ts` decides, `src/lib/notifications.ts` schedules,
+`src/hooks/use-reminders.tsx` is the plumbing, and the row is in Settings. Added 2026-12-11.
+
+**The gap this closes is one the app created itself.** `booking.ts` computes the sixty-day mark
+— the most stressful date in Walt Disney World planning — and until now the app could not tell
+anybody it had arrived. `BOOKING_OPENS_AT` is 6:00am ET, so a premium feature whose whole value
+is knowing a time you have to be awake for was worth nothing unless you happened to open the app
+at 5:45am. Two reminders per trip, both the day before: the evening before dining opens, and the
+morning before you travel.
+
+**Local only. No push, no token, no server.** Everything is scheduled on the device from data
+already on the device, and `enableBackgroundRemoteNotifications` stays off. Worth stating because
+the alternative — a server that knows everybody's trip dates and pushes to them — is a different
+privacy posture, a different App Privacy answer and a new thing to disclose. A trip log does not
+need it.
+
+**The reminder fires the EVENING BEFORE, and that is not a dodge.** `BOOKING_OPENS_AT` is printed
+and never computed against, because this app does not model Eastern time — a notification fires
+at a LOCAL time, so a 6am alarm is an hour late in California and five hours early in London. The
+evening before is also the right thing on its own terms, because the action being asked for is
+*set an alarm*, which is what `booking.ts` already says the user has to do. A 6:02am reminder that
+the thing you needed to be awake for has started is worse than none.
+
+**One booking reminder per trip, even though a rolling window has up to ten mornings.** An `other`
+stay opens one day at a time, so technically every morning of the trip is a new window; scheduling
+all of them is ten notifications about one trip, which buries the one that matters. The copy
+carries the fact instead — "a new day opens each morning after" — and the wording is keyed on
+`stayKind`, so a partner hotel and a resort guest are told different true things.
+
+**Off by default, and nothing is requested at launch.** iOS shows the notification prompt once; a
+denial sets `canAskAgain` false and the only route back is the Settings app. An app that asks
+before it has said what for gets denied by people who would have said yes to "tell me when
+booking day is", and then cannot ask them again. The switch in Settings is the trigger, which
+makes the prompt the answer to something the user just did — the same shape as the motion
+permission in `use-steps`, and the denied state is handled the same way: it is final, so the copy
+names the Settings path rather than offering a button that would do nothing.
+
+**The switch is the stored value AND a permission that still holds.** Somebody can revoke
+notifications in iOS Settings while the app is backgrounded, and a row reading "On" above a system
+that will deliver nothing is a lie the app is telling about itself. The permission is re-read on
+every foreground and the switch falls back to off when it has gone.
+
+**Scheduling is reconciliation, never incremental.** The inputs move for reasons this module
+cannot see — dates change, a resort is chosen and the booking rule changes underneath it, a plan
+is booked and the body's count goes stale, a sync pulls in a trip planned on another phone.
+Tracking those individually is a cache that has to be right; recomputing the whole set and
+overwriting is a few native calls and cannot drift. Identifiers are deterministic
+(`mt-booking-<tripId>`), so re-scheduling a pending one REPLACES it, which is what refreshes a
+stale body.
+
+**Cancelling filters on the `mt-` prefix rather than calling
+`cancelAllScheduledNotificationsAsync`.** That would also take out anything scheduled by another
+part of the app or by a library — true today, and the sort of thing that stops being true quietly.
+
+**`reminderDate` uses the LOCAL `Date` constructor, not `Date.UTC`.** This is the one deliberate
+exception to the rule in `calendar.ts`, and the same one `todayISO()` takes: 7pm means 7pm where
+the phone is, and routing it through UTC would fire it at 7pm Greenwich for a user in Florida.
+Everywhere else in this app a date is a date and local parsing is the bug; here it is the point.
+
+**The planner is pure and the clock is a parameter**, so `plannedReminders` emits anything from
+today onward and `syncReminders` answers the one question needing a clock — is 7pm today already
+behind us. Checked headlessly with `npx tsx` against made-up trips: eleven cases including the
+partner-hotel fallback, a resort missing from the catalog resolving to the rolling rule, unbooked
+plan counts scoped to the right trip, singular/plural, the cap, and a past booking day dropping
+only its own reminder. That test was not committed, for the reason the steps window test was not:
+it would mirror the implementation and give false confidence the moment the original changes.
+
+**`MAX_REMINDERS` is 32.** iOS keeps a limited number of pending local notifications per app and
+silently drops the rest, so an unbounded list is a list whose tail does not exist. Applied
+soonest-first, so what is dropped is furthest away and gets rescheduled long before it matters —
+a reconcile runs on every foreground.
+
+**No config plugin entry was added, and that is checked rather than assumed.** Every
+`expo-notifications` plugin option is Android-only except `enableBackgroundRemoteNotifications`,
+which is for background REMOTE notifications and stays off. So the iOS path needs nothing in
+`app.json`, and not touching it keeps one more fingerprint source still. **When Android happens**
+it needs the plugin for the tray `icon` and `color`, and `SCHEDULE_EXACT_ALARM` in the manifest
+for exact-time triggers on API 31+; neither is needed now and neither is pretended to be.
+
+### Asking for a rating
+
+`src/lib/review.ts`. **The gates are the feature** — `requestReview` is one call, and knowing
+when not to make it is the part that takes a file.
+
+Nothing in this app had ever asked for a review, and the ratings count on a listing is most of
+what decides whether a search result gets tapped. The direct competitor sits on 69 ratings and
+the abandoned one on 12, which is the whole bar in this category.
+
+Apple's own usage notes, which the implementation follows: **never from a button**, don't spam,
+not while the user is navigating, and **ask nothing first** — no "are you enjoying this?"
+pre-prompt, which is a dark pattern Apple explicitly says not to use.
+
+**The second-day rule exists because of onboarding.** The backfill writes twenty-odd visits in one
+go, so any threshold on `visits.length` is crossed in the first thirty seconds by every new user
+— and a review prompt half a minute after install asks somebody to rate an app they have not used.
+So signals are a counter incremented by MANUAL saves only, never by `addVisitsBulk`, and on top of
+that the first signal has to fall on an earlier calendar day than the ask. Coming back a second
+day is the smallest honest evidence the app was worth returning to.
+
+**Editing does not count as a signal.** Correcting a date is maintenance; asking for a rating
+because somebody fixed a typo is the "don't spam" rule broken.
+
+**The ask is recorded BEFORE the request, not after.** `requestReview()` can throw
+`ERR_STORE_REVIEW_FAILED`, and a throw after the prompt appeared is indistinguishable from a
+throw instead of one. Recording first means the worst case is one ask nobody saw; recording after
+means a retry on every save for a user whose platform rejects the call.
+
+**The app cannot know whether the prompt was shown.** Apple rate limits it and `requestReview()`
+resolves either way, so an exhausted quota and a dismissed prompt are the same observation. The
+SDK documentation states no number for that limit, so nothing is coded against one.
+
+**`isAvailableAsync()` is false on iOS in TestFlight, so this cannot be tested by a tester at
+all.** It is the one thing in this batch whose first real run is in production. That is a platform
+property, not something to work around: **do not add a dev button to force it**, because a review
+prompt triggered from a button is the first item on Apple's list of what not to do.
+
+**Both packages are native, so this batch moved the fingerprint** — `6e9bd462380c…` (137 sources,
+build 9) to `80d2e5887ec3…` (140 sources), the new ones being `node_modules/expo-notifications/ios`,
+`node_modules/expo-store-review/ios` and the autolinking config rehashing. Neither feature can
+reach a phone over the air; build 10 is what carries them.
+
+**Which creates an ordering trap worth reading before publishing anything**, and the widget has
+since made it worse rather than different — the fingerprint is now `611c5d6d…`, and reminders,
+the rating prompt and the widget all ride build 10 together.
+
+**The trap did not fire, and that is confirmed rather than assumed.** An earlier note here said
+the reservation fixes and `meet-mickey` from `b9e5338` were "committed but not yet published",
+which was wrong: `eas update:list --branch production` shows an iOS update published 2026-12-12,
+"fixed reservations and added a challenge", against runtime version
+`6e9bd462380c55bcbc666b38fc46b0ffb5302a56` — **byte-identical to build 9's fingerprint**, so it
+reached every phone on build 9. Nothing is sitting unpublished, and there is nothing to do before
+build 10.
+
+The trap itself is still real and is the thing to remember: `npm run update:prod` from a tree with
+these three packages installed would publish against `611c5d6d…`, which **no existing binary can
+see**. Build 9 phones would check in, be told there is nothing for them, and keep the JS they have
+— while the publish reported a perfectly healthy update group. The fingerprint is read from
+`node_modules`, so checking out an older commit is not enough to get back to a publishable tree;
+it needs `npm ci` as well.
+
+**And the general rule, which this is the second instance of:** a claim in this file about what
+has or has not shipped is a claim. `eas update:list` and `eas build:list` are the evidence, and
+they take one command. The same lesson is recorded above against a hand-copied fingerprint.
+
+## Widgets
+
+`src/lib/widget-data.ts` decides, `src/widgets/trip-countdown.tsx` draws,
+`src/lib/widgets.ts` hands it to iOS, and `src/components/widget-sync.tsx` keeps it in step.
+One widget, `TripCountdown`, in `systemSmall` and `systemMedium`. Added 2026-12-12.
+
+### The question that deferred this for six builds, answered
+
+It was recorded under Builds as "whether widget JS is reachable over the air at all", and the
+honest state of it was that neither the SDK 57 page nor Expo's announcement says. **It is
+reachable.** The deferral outlasted the uncertainty by several builds, which is the real lesson:
+the answer was in the installed package the whole time, and nothing in the documentation was ever
+going to produce it.
+
+The mechanism, read out of `node_modules` rather than inferred:
+
+1. The `'widget'` directive is handled by `babel-preset-expo`'s `widgets-plugin`, which
+   **replaces the entire function with a template literal containing its own generated source.**
+   Confirmed by running Babel over the file: the output is
+   `var TripCountdown = ` + backtick + `function(props,environment){...}` + backtick, and then
+   `createWidget('TripCountdown', TripCountdown)` is called with that string.
+2. Native takes it as a `String`. `WidgetObject.swift` is two lines:
+   `WidgetsStorage.set(layout, forKey: "__expo_widgets_\(name)_layout")` — App Group storage,
+   rewritten every single time the app constructs the widget.
+3. The extension evaluates that string in an isolated JS runtime, against `@expo/ui` component
+   factories that arrive on `globalThis` from `ExpoWidgets.bundle`. That bundle is built by an
+   Xcode script phase (`:execution_position => :before_compile` in the podspec) and shipped as a
+   `resource_bundles` resource **inside the binary**.
+
+So the split is clean, and it is the opposite of what was assumed:
+
+| Ships over the air | Needs a new binary |
+|---|---|
+| The layout: structure, copy, colours, fonts, sizes, which props it reads | Adding, removing or renaming a widget |
+| The timeline and everything that computes it | `supportedFamilies`, the app group, the target itself |
+| | An `@expo/ui` component newer than the shell in the installed build |
+
+**The right-hand column's last row is inference, not a documented guarantee** — `expo-widgets`
+contains no reference to `expo-updates` anywhere, so nothing promises the shell and the layout
+stay compatible across an update. Treat reaching for an `@expo/ui` component this app has never
+used as a build, and a rewrite of the existing layout as free.
+
+### The widget cannot read anything, so the props carry finished strings
+
+This is the constraint that shapes `widget-data.ts`, and it is harder than it sounds. A widget
+component **cannot import a module, cannot use a hook, cannot hold state, cannot do anything
+asynchronous, cannot reach the app's runtime, and cannot read the app's sandbox.** It also
+**cannot reference anything declared outside itself** — not an import, not a top-level `const` in
+its own file. Identifiers resolve against the extension's globals, which hold `@expo/ui` and
+nothing else.
+
+So it can reach neither SQLite nor the catalog nor `formatRange`, and every value it draws
+arrives as a prop. Which is why `CountdownProps` is **display-ready strings and never raw data**:
+`dates` is already `Apr 3-10, 2027`, and `caption` is already singular or plural. The app
+formats; the widget only lays out. A widget choosing between "day" and "days" would be a
+conditional in the one place in this codebase that cannot be tested.
+
+It also means the gradient's four stops are **copied** into the widget file as literals. That is
+the share card's and the splash overlay's sanctioned exception — the sky gradient is dark in both
+schemes, so a theme token would invert and leave white text on near-white — but it carries the
+same standing obligation: **if `SkyGradient` moves in `theme.ts`, that file has to move with
+it, and nothing checks it.** The face is the system one, because `BrandFontsProvider` loads
+Pacifico and Berkshire Swash at runtime and they therefore do not exist in the extension at all.
+
+### A timeline, not a snapshot, and that is the whole value
+
+`updateSnapshot` would set the number once and leave it there until the app next ran, so a
+countdown would be wrong by morning. `updateTimeline` takes `{ date, props }[]` and iOS draws the
+entry whose date most recently passed, so **one entry per local midnight decrements the number
+with the app never running at all** — which is the only thing a widget does that a notification
+cannot.
+
+Three details are load-bearing:
+
+- **The first entry is dated midnight THIS MORNING**, already in the past. An entry list starting
+  at the next midnight leaves a newly-added widget blank until tomorrow.
+- **`tripOn` is asked per DAY, not once.** So the entries roll from "47 days to go" through
+  "Day 1" to the next trip by themselves, and a trip starting and ending while the app is closed
+  is still drawn correctly.
+- **Runs of identical days collapse to one entry**, because iOS holds an entry until the next is
+  due. Somebody with no trip gets one entry rather than sixty-four copies of the empty state.
+
+`MAX_ENTRIES` is 64 — about nine weeks. Past the last entry iOS keeps drawing the final one, so
+that is the point at which a countdown left completely alone goes stale; every foreground rewrites
+the whole timeline, so reaching it means having a trip booked and not having opened the app since
+summer. The alternative is thousands of entries for a trip planned two years out.
+
+**`localMidnight` uses the LOCAL `Date` constructor**, the same deliberate exception `reminderDate`
+and `todayISO()` take. A countdown turns over when the day turns over where the phone is.
+
+### The booking line has no "opens today", and a test is why
+
+A `window.inDays === 0` branch reading "Dining opens today" was written first and was **dead
+code**: `bookingWindow` reports `open` on the sixty-day morning itself, never `waiting`, so
+`waiting` always means `inDays >= 1`. A headless case caught it. The behaviour that replaced it is
+better anyway — on the one morning that matters the widget shows "4 still to book", which is the
+actionable fact, where "opens today" is news the user set an alarm for.
+
+Checked headlessly with `npx tsx`: **38 cases, all passing** — the plural boundary at one day,
+the handover to `Day 1`, rollover to the next trip, a finished trip being ignored, the earliest
+upcoming trip winning whatever the array order, a resort missing from the catalog falling back to
+the rolling rule, plan counts scoped to the right trip, "no plans" not claiming everything is
+booked, entry dates strictly increasing at 24-hour gaps, and the cap. Not committed, for the
+reason the steps and reminders tests were not: it would mirror the implementation.
+
+### Verify it reached the bundle, and search UTF-16 when you do
+
+`src/lib/widgets.ts` reaches the widget through a `require` inside a `try`, because
+`expo-widgets` resolves its native module with the NON-optional `requireNativeModule` and
+`createWidget` runs at module scope — so a static import would take the whole app down on launch
+in Expo Go and on every binary up to build 9. `@expo/ui` had never been imported by this app
+before this feature, and whether IT tolerates a missing native module is undocumented too; the
+`try` covers both.
+
+**Metro treats a `require` inside a `try` as an OPTIONAL dependency**, which means a path it
+cannot resolve is left as a literal rather than failing the build. That is precisely the shape
+where a typo ships green and the widget simply never registers, so the export is worth checking:
+`npx expo export --platform ios`, then search the Hermes bundle for a string that exists only
+inside the compiled layout.
+
+**Search it as UTF-16, not ASCII.** The compiled layout is one long string literal, and a single
+non-ASCII character anywhere in it — an em dash in one of its comments is enough — makes Hermes
+store the whole thing as two-byte characters. An ASCII grep then reports the widget missing from
+a bundle that contains it. That produced a confident wrong diagnosis once, and a "fix" to a
+non-existent bug, before the encoding was the thing that got checked.
+
+### Free and ungated, and not in `PremiumFeature`
+
+Three reasons, in order of weight. A widget is the strongest retention surface an app has,
+because it puts the product on the home screen of somebody who has not opened it — gating that
+means only people who already pay are reminded the app exists. It is a readout of a countdown the
+free tier already shows, so charging for it charges twice for one number. And there is no decent
+way to gate it: iOS lists every widget in the gallery whether the app likes it or not, so a
+locked one is an advert sitting on a home screen. Same family of reasons as the share card and
+trip sharing. **Do not add a widget gate.**
+
+`WidgetSync` is a component that renders null rather than a provider, because nothing consumes
+it — there is no permission to request and no switch to show, since a widget is added from the
+home screen gallery and not from Settings. A provider supplying an empty context would be a lie
+about what it does, and a bare hook that must be called exactly once is a rule nothing enforces.
+It reconciles on a trips, plans or catalog change and on foreground, **never on a timer**, for
+`use-sync`'s reasons. Foreground still matters even though the timeline counts down on its own,
+because the entries encode facts as they were written: a booking line goes stale the moment a
+plan is booked, and choosing a resort changes which of Disney's two rules the trip falls under.
+
+### `expo-widgets` adds the APNs entitlement whether you want it or not
+
+**Upstream bug in 57.0.28, and it reaches signing.** `withIosWidgets.js` puts
+`withPushNotifications` in its plugin list unconditionally (line 66), and that plugin's body sets
+`mod.modResults['aps-environment'] = 'development'` without ever consulting the
+`enablePushNotifications` prop — the prop is used only for an Info.plist key. So
+`npx expo config --type introspect` now reports `aps-environment: development` on an app that
+sends no push of any kind and has `enableBackgroundRemoteNotifications` off.
+
+It is the same shape as `expo-image-picker` adding `RECORD_AUDIO` on Android, and it does not have
+the same cheap fix: **there is no `blockedEntitlements`**, and **`ios.entitlements` in `app.json`
+cannot override it** — that object is the base the entitlement mods receive and mutate, not the
+last word, so a plugin that writes the key still wins.
+
+**Fixed by `plugins/with-no-aps-environment.js`**, this repo's first local config plugin: four
+lines of `withEntitlementsPlist` that delete the key, plus the reasoning. It was worth doing rather
+than ignoring, for two reasons past the principle that an app should not claim a capability it
+never exercises. EAS syncs capabilities from the entitlements, so leaving it in has EAS enable
+**Push Notifications on the Apple App ID** by itself — a silent change to the App ID for a feature
+that does not exist. And `development` is the wrong value in a store build, which wants
+`production`; a signing surprise on a first App Store submission is an expensive way to learn that.
+Nothing is lost: a LOCAL notification needs no APNs entitlement.
+
+**It is listed FIRST in `plugins`, and the ordering runs backwards from the obvious guess.** A
+plugin EARLIER in the array has its entitlements mod applied LATER, so first in the array means
+last to run. Listed after `expo-widgets` — where it plainly belongs — the entitlement came back,
+and the tell was that `aps-environment` had moved to the END of the entitlements object: deleted,
+then written straight back. **The failure mode is silent and looks exactly like the plugin not
+working.** Verify with `npx expo config --type introspect`, where the app's `entitlements` should
+now show only `com.apple.developer.applesignin` and `com.apple.security.application-groups`. The
+widget target's own entitlements are generated separately and only ever held the app group, so
+they are untouched.
+
+**Delete the plugin when `expo-widgets` gates its own.** A later SDK that respects
+`enablePushNotifications` turns this into a no-op, and a no-op plugin is one more fingerprint
+source and one more thing to explain.
+
+### What is untested, and what cannot be tested from here
+
+- **Everything visual.** A widget needs a development build at minimum, and none of it renders in
+  Expo Go — the library says so itself. The layout typechecks, the directive transform is
+  verified, and the compiled string is confirmed present in the bundle. How it actually looks on a
+  home screen is unknown until it is on one.
+- **`containerBackground` is iOS 17+** and the widget's own floor is 16.4, so on 16.4 to 16.7
+  the gradient does not apply and white text lands on the system widget background. No fallback
+  was added: the only ones available either draw an inset rectangle with a visible seam on the
+  overwhelming majority of devices, or replace the gradient with a flat fill everywhere. Flagged
+  rather than papered over.
+- **The deep link is a guess that degrades safely.** `widgetURL` is set to
+  `magicaltracker://trip/<id>`, by analogy with `magicaltracker://auth`, which works. If the route
+  does not match, the tap opens the app at home — which is most of the value anyway. Note that
+  `widgetURL` is in the installed `@expo/ui` and is **absent from the SDK 57 documentation page**,
+  which is worth knowing generally: that page understates what `@expo/ui/swift-ui/modifiers`
+  actually exports, and the type definitions in `node_modules` are the better reference.
+- **Lock Screen families are deliberately not shipped.** `accessoryCircular`,
+  `accessoryRectangular` and `accessoryInline` render in a monochrome vibrant mode where colour
+  is ignored, so they need a layout designed for that rather than the same one in a smaller box —
+  and adding a family needs a binary, so it is not a thing to guess at. `AccessoryWidgetBackground`
+  exists in `@expo/ui` for when it happens.
+- **`Text` can take `date` with `dateStyle: 'relative' | 'offset' | 'timer'`** and auto-update
+  without any timeline at all. Not used, because Apple owns the wording and the format, and this
+  design wants a bare numeral at 42pt and `Day 3` during the trip. Worth remembering as the
+  cheaper option if the timeline ever becomes a problem.
+
+### The fingerprint, and build 10
+
+`expo-widgets` and `@expo/ui`'s iOS directory are both native, and `app.json` gained two plugin
+entries, so this moved the runtime version again — **`80d2e5887ec3...` (140 sources) to
+`611c5d6de4a8...` (166 sources)**. The new sources are `node_modules/@expo/ui/ios`,
+`node_modules/expo-widgets/ios`, the twenty-odd files of that package's config plugin,
+`plugins/with-no-aps-environment.js`, `expoConfig`, and `expoAutolinkingConfig:ios` rehashing.
+(`4e0a550419bc...` at 165 sources was the reading before the local plugin was added, and never
+corresponded to a build — recorded here only so it is not mistaken for one later.)
+
+Which means **reminders, the rating prompt and the widget are all on build 10 together**, and the
+ordering trap recorded under Asking for a rating now covers three features rather than two. It
+also means this batch is what the native-batching rule was waiting for: three native additions in
+one binary instead of three binaries, which is the build-6 lesson applied rather than restated.
+
 ## Dates
 
 **`SyncProvider` is the innermost data provider**, below both `VisitsProvider` and
@@ -4119,10 +4489,10 @@ Anything that does not move the fingerprint now reaches build-6 phones through
 actually touches a fingerprint source — nothing under `src/` does, so the honest answer for most
 work is no.
 
-Still unanswered, and it matters before `expo-widgets` is added: **whether widget JS is reachable
-over the air at all.** A widget component compiles into a separate bundle inside the extension,
-and neither the SDK 57 docs nor Expo's own announcement says whether `expo-updates` reaches it. If
-it does not, every widget tweak is a new binary.
+**That question is now answered — see Widgets below.** It was: whether widget JS is reachable over
+the air at all. It is, and the deferral it caused outlasted the uncertainty by several builds.
+The layout reaches the extension as a STRING in the main bundle, which `expo-updates` replaces
+like any other JS; only the widget's existence, name and sizes live in the native target.
 
 ### Identifiers
 

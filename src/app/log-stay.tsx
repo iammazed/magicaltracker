@@ -8,7 +8,10 @@ import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useVisits } from '@/hooks/use-visits';
+import { useSQLiteContext } from 'expo-sqlite';
+
 import { tapSaved } from '@/lib/haptics';
+import { askAfterLogging } from '@/lib/review';
 import { todayISO } from '@/lib/local-db';
 
 /** Only check-in is required — someone logging a stay they are currently on
@@ -25,6 +28,7 @@ export default function LogStayScreen() {
   }>();
   const router = useRouter();
   const theme = useTheme();
+  const db = useSQLiteContext();
   const { stays, addStay, updateStay } = useVisits();
 
   // Frozen at mount for the same reason as the visit form: a pull landing
@@ -70,6 +74,9 @@ export default function LogStayScreen() {
     }
     tapSaved();
     router.back();
+
+    // A new stay counts as a signal; an edit does not. See log-visit.
+    if (!existing) void askAfterLogging(db);
   };
 
   // The row vanished between the tap and this mount. Showing the blank form

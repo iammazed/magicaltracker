@@ -37,6 +37,7 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      "./plugins/with-no-aps-environment",
       "expo-router",
       [
         "expo-splash-screen",
@@ -82,6 +83,21 @@
           "url": "https://sentry.io/",
           "organization": "grey-fox-creations-llc",
           "project": "magicaltracker"
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "widgets": [
+            {
+              "name": "TripCountdown",
+              "displayName": "Trip Countdown",
+              "description": "Days until your next Walt Disney World trip.",
+              "ios": {
+                "supportedFamilies": ["systemSmall", "systemMedium"]
+              }
+            }
+          ]
         }
       ]
     ],

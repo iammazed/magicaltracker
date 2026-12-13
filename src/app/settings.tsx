@@ -27,6 +27,7 @@ import { useCatalog } from '@/hooks/use-catalog';
 import { useOnboarding } from '@/hooks/use-onboarding';
 import { usePremium } from '@/hooks/use-premium';
 import { useProfile } from '@/hooks/use-profile';
+import { useReminders } from '@/hooks/use-reminders';
 import { useSync } from '@/hooks/use-sync';
 import { useTheme } from '@/hooks/use-theme';
 import { useVisits } from '@/hooks/use-visits';
@@ -86,6 +87,13 @@ export default function SettingsScreen() {
   const { active: syncActive, devEnabled, setDevEnabled, pending } = useSync();
   const { reset } = useOnboarding();
   const { name, loading: nameLoading, save: saveName } = useProfile();
+  const {
+    enabled: remindersOn,
+    permission: remindersPermission,
+    loaded: remindersLoaded,
+    pending: pendingReminders,
+    setEnabled: setRemindersEnabled,
+  } = useReminders();
   const [busy, setBusy] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [updateNote, setUpdateNote] = useState<string | null>(null);
@@ -106,6 +114,46 @@ export default function SettingsScreen() {
   const commitName = () => {
     if (nameDraft.trim() === (name ?? '')) return;
     void saveName(nameDraft);
+  };
+
+  /**
+   * The reminders row, which has four states and not two.
+   *
+   * On, off, off-because-iOS-says-so, and "there is no trip to remind you
+   * about" — and the last one matters most. A switch reading "On" above
+   * nothing scheduled is the row somebody reports as broken, because they
+   * turned it on and never heard anything. Naming the count is what makes
+   * "on and quiet" legible as correct.
+   */
+  const remindersSub = !remindersLoaded
+    ? 'Checking…'
+    : remindersPermission === 'unavailable'
+      ? 'Not available in this build.'
+      : remindersPermission === 'denied'
+        ? 'Turned off in iOS Settings'
+        : !remindersOn
+          ? 'Booking day and the day you travel'
+          : pendingReminders.length === 0
+            ? 'On · nothing to send yet — plan a trip'
+            : `On · ${pendingReminders.length} scheduled`;
+
+  const toggleReminders = async () => {
+    const next = !remindersOn;
+    const state = await setRemindersEnabled(next);
+    /**
+     * Only a denial needs explaining, and only when the user asked for ON.
+     * A granted permission is self-evident from the row, and iOS has already
+     * shown its own prompt — a second confirmation of something the system
+     * just confirmed is noise.
+     */
+    if (next && state !== 'granted') {
+      Alert.alert(
+        'Reminders are off for MagicalTracker',
+        state === 'unavailable'
+          ? 'This build cannot schedule reminders. Install the newest TestFlight build.'
+          : 'iOS is blocking notifications for this app. Open Settings → Notifications → MagicalTracker to allow them.',
+      );
+    }
   };
 
   // Both reads come from the binary rather than the manifest, deliberately:
@@ -307,6 +355,24 @@ export default function SettingsScreen() {
               onPress={() => paywall()}
             />
           </Group>
+        </Section>
+
+        {/* ── Reminders ────────────────────────────────────────────── */}
+        <Section title="Reminders">
+          <Group>
+            <Row
+              glyph={g('bell', 'notifications')}
+              label="Trip reminders"
+              sub={remindersSub}
+              action={remindersLoaded ? (remindersOn ? 'On' : 'Off') : '…'}
+              onPress={() => void toggleReminders()}
+            />
+          </Group>
+          <Note>
+            {remindersPermission === 'denied'
+              ? 'Notifications are turned off for MagicalTracker in iOS Settings → Notifications. Turn them back on there and this switch will work.'
+              : 'Two a trip, both the day before: the evening before your dining opens, and the morning before you travel. Nothing is sent to a server — they are scheduled on this phone from your own trips.'}
+          </Note>
         </Section>
 
         {/* ── Export ───────────────────────────────────────────────── */}
