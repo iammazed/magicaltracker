@@ -1293,6 +1293,40 @@ that it is optional, for photos and location. Location is foreground-only and ta
 reading at the point of use — background location is a second, much harder permission the app has
 no reason to ask for.
 
+**Writing a good string is only half of it — the other half is deleting the keys you never
+asked for.** Build 11's signed Info.plist was read out of the `.ipa` and carried three usage
+descriptions the app has no code path for, all three with Expo's generic placeholder text:
+
+| Key | Added by | Why it was wrong |
+|---|---|---|
+| `NSMicrophoneUsageDescription` | `expo-image-picker` | The picker runs `mediaTypes: ['images']`. There is no video and no recording anywhere in the app. |
+| `NSLocationAlwaysUsageDescription` | `expo-location` | Only `requestForegroundPermissionsAsync` is ever called. |
+| `NSLocationAlwaysAndWhenInUseUsageDescription` | `expo-location` | Same. `isIosBackgroundLocationEnabled` was already false and does NOT remove these. |
+
+**A plugin writes its defaults for every key it owns unless the key is set to `false`.**
+`IOSConfig.Permissions.applyPermissions` reads `permissions[key] === false` as *delete*, and
+anything else — `undefined` included — as *fall back to the plugin's own placeholder*. So
+`cameraPermission: false` was already doing this correctly for the camera and the three above
+were simply never named. Fixed by adding `microphonePermission: false`,
+`locationAlwaysPermission: false` and `locationAlwaysAndWhenInUsePermission: false`.
+
+The Android half of the same fault was already handled — `blockedPermissions` lists
+`RECORD_AUDIO` — which is the useful tell: **when one platform has a block for a permission the
+app does not use, check whether the other platform needs the same thing said differently.**
+
+Two reasons this was worth a build rather than a shrug. The Beta App Review notes say location is
+foreground-only, and a plist claiming Always contradicts the thing being submitted alongside it.
+And the strings were Expo's placeholders — "Allow MagicalTracker to access your microphone" — so
+they would have been the only unreviewed permission copy in an app whose other three strings were
+written carefully.
+
+**`NSLocalNetworkUsageDescription` is still there and is deliberately left alone.** It comes from
+`expo-dev-launcher`'s config plugin, which runs at prebuild because `expo-dev-client` is a real
+dependency, and it is inert in a release build. Removing it means moving `expo-dev-client` out of
+`dependencies`, which changes autolinking for development builds — a real cost for a key that
+prompts nothing. **Verify the whole set with `npx expo config --type introspect`** rather than
+reasoning from `app.json`, since what lands in the plist is the sum of every plugin's defaults.
+
 ---
 
 ## The share card
@@ -1909,6 +1943,20 @@ now show only `com.apple.developer.applesignin` and `com.apple.security.applicat
 widget target's own entitlements are generated separately and only ever held the app group, so
 they are untouched.
 
+**Do not grep the introspect output for `aps-environment` — the plugin's own FILENAME matches.**
+`./plugins/with-no-aps-environment` is printed in the `plugins` array, so a substring search
+reports the entitlement present on a config where it has been correctly stripped. Read the
+`entitlements` object itself. This produced one false alarm already, on a tree that was fine.
+
+**It held in a real signed build, which is stronger evidence than introspect.** Build 11's `.ipa`
+was downloaded and the embedded entitlements plist read out of the Mach-O: `application-identifier`,
+`beta-reports-active`, `com.apple.developer.applesignin`, `com.apple.developer.team-identifier`,
+`com.apple.security.application-groups`, `get-task-allow`, and no `aps-environment`. The widget
+target's own blob carries the app group and nothing else. **Introspect runs the mods on Windows;
+only the artifact proves what Apple signed.** Unzipping the `.ipa` and extracting the embedded
+`<?xml … </plist>` region from the binary is a two-minute check and the only one that answers the
+question — `expo prebuild --platform ios` cannot run on Windows at all.
+
 **Delete the plugin when `expo-widgets` gates its own.** A later SDK that respects
 `enablePushNotifications` turns this into a no-op, and a no-op plugin is one more fingerprint
 source and one more thing to explain.
@@ -1982,6 +2030,12 @@ widget uses `containerBackground` and `widgetURL`, and both go through that same
 registry. Pinning `expo-widgets` back to 57.0.20 to match an older `@expo/ui` would have given up
 the gradient and the tappable widget to avoid changing one line in `package.json`.
 
+**The SDK has since caught up, and the hand-made pin is now the SDK's own.** `expo@57.0.34`'s
+`bundledNativeModules.json` pins `@expo/ui` at `~57.0.26` and `expo-widgets` at `~57.0.28` —
+exactly the pair this repo arrived at by hand. So `expo-doctor` now passes on them rather than
+tolerating them, and the versions are no longer a local deviation to defend. Worth knowing before
+anyone "corrects" them back toward 57.0.19.
+
 ### The fingerprint, and build 10
 
 `expo-widgets` and `@expo/ui`'s iOS directory are both native, and `app.json` gained two plugin
@@ -1993,10 +2047,38 @@ entries, so this moved the runtime version again — **`80d2e5887ec3...` (140 so
 mistaken for one later: `4e0a550419bc...` at 165 sources, before the local config plugin, and
 `611c5d6de4a8...` at 166, before `@expo/ui` was raised to 57.0.26.)
 
-Which means **reminders, the rating prompt and the widget are all on build 10 together**, and the
-ordering trap recorded under Asking for a rating now covers three features rather than two. It
-also means this batch is what the native-batching rule was waiting for: three native additions in
-one binary instead of three binaries, which is the build-6 lesson applied rather than restated.
+Which means **reminders, the rating prompt and the widget all ride ONE binary together**, and the
+ordering trap recorded under Asking for a rating covers three features rather than two. It also
+means this batch is what the native-batching rule was waiting for: three native additions in one
+binary instead of three binaries, which is the build-6 lesson applied rather than restated.
+
+**Build 10 errored and build 11 is the one that carries them.** Build 10 died in the Xcode step on
+the nested `@expo/ui` above, at runtime `611c5d6de4a8...`; build 11 finished 2026-12-13 from commit
+`095254f` at `24e07a25fc05...`. `eas build:list` is the record — a build number in this file is a
+claim, and build 10's exists only as a failure.
+
+### Build 12: the patch sweep and the permission keys
+
+Nothing about a feature, and it still moved the fingerprint: **`24e07a25fc05...` to
+`704b598a665b...`, still 166 sources**. Same source set, different contents — which is the shape
+worth recognising, because a count that does not move reads like nothing happened.
+
+Two changes, both from reviewing build 11 rather than from building anything:
+
+- **Twelve packages were behind their SDK-pinned patch versions**, `expo` itself at 57.0.24
+  against `~57.0.34`. `npx expo install --fix` does **not** bump `expo` itself — it resolves
+  against the installed `expo`'s own `bundledNativeModules.json`, so it fixes everything that
+  file pins and leaves the file's owner alone. The sequence is `npm install expo@~57.0.34`, then
+  `npx expo install --fix` again against the new pin list, then `npx expo-doctor`: 21/21.
+- **Three unused permission keys** — see the table under Premium.
+
+**`babel-preset-expo` came along with `expo`, so the widget transform had to be re-verified.** The
+`'widget'` directive is implemented there, which makes an `expo` patch bump the one upgrade that
+can silently stop a widget registering. Re-exported and searched the bundle as UTF-16: the
+compiled layout is present. Do that check on any `expo` bump, not just on a widget change.
+
+`web/tsconfig.json` survived both installs untouched this time, but check it anyway — the hazard
+recorded under Project layout is still live.
 
 ## Dates
 
@@ -4536,6 +4618,32 @@ work is no.
 the air at all. It is, and the deferral it caused outlasted the uncertainty by several builds.
 The layout reaches the extension as a STRING in the main bundle, which `expo-updates` replaces
 like any other JS; only the widget's existence, name and sizes live in the native target.
+
+### Build 11, 2026-12-13 — reminders, the rating prompt and the widget
+
+    Build number   11
+    Build id       1a7e16ad-b330-4061-93b2-75a756b9052b
+    Fingerprint    24e07a25fc05adef1993f3217c9e5806da9d13a4   (166 sources)
+    Commit         095254f0349476c18c0890a1813205412aef204d
+    Version        1.0.0, channel production, distribution store
+
+**Build 10 is the same work and it errored** — `61f6c94e-6b9b-482a-be5a-fc3a300e4a05`, runtime
+`611c5d6de4a8…`, killed in the Xcode step by the nested `@expo/ui` written up under Widgets. It
+produced no artifact, so build 9 remained the newest installable binary until build 11 finished.
+
+What the artifact confirms, read out of the `.ipa` rather than inferred:
+`PlugIns/ExpoWidgetsTarget.appex` exists with extension point `com.apple.widgetkit-extension`, a
+16.4 floor and the app group matching the host app's; `main.jsbundle` carries the compiled widget
+layout while `ExpoWidgets.bundle` carries only the generic shell, which is the OTA split proved
+rather than argued; the `magicaltracker` URL scheme is registered, so the widget's deep link has
+somewhere to land; and the entitlements are the six keys listed under the `aps-environment`
+section, with no APNs among them.
+
+**Build 9 (`6e9bd462…`) is orphaned from here on.** The last iOS update published against it was
+"fixed reservations and added a challenge" on 2026-12-12, and build 11's embedded bundle is at or
+ahead of that, so nothing was stranded — but a tester on build 9 has to INSTALL build 11 rather
+than wait for it, and `npm run update:prod` now reaches only `24e07a25…`. TestFlight expiry is 90
+days from upload, so about 2027-03-13.
 
 ### Identifiers
 
