@@ -1,6 +1,15 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { DaySuggestions } from '@/components/day-suggestions';
 import { PremiumGate, PremiumTeaser } from '@/components/premium-gate';
@@ -644,7 +653,19 @@ function DayEditor({
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+      {/* `KeyboardAvoidingView` for the note field, which sits near the
+          bottom of a sheet that is itself pinned to the bottom. The rename
+          sheet in `trip/[id].tsx` was reported as impossible to type into
+          for exactly this reason — the keyboard covered the field, the hint
+          and the Save button — and this sheet has the same shape. It had not
+          been reported because the note is behind `dayNotes` and premium is
+          currently false for everyone, so nobody can reach the field yet.
+          Fixed alongside rather than left as a trap for whoever first buys
+          a subscription. */}
+      <KeyboardAvoidingView
+        style={styles.backdrop}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
         {/* Tapping the dimmed area closes the sheet.
             It was a plain View, so the only way out was Save — and the thing
             people reach for first is the back chevron, which sits UNDER this
@@ -751,7 +772,7 @@ function DayEditor({
             </ThemedText>
           </Pressable>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

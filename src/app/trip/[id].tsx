@@ -1,6 +1,16 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { PremiumTeaser } from '@/components/premium-gate';
 import { SkyCard, Stars } from '@/components/sky-card';
@@ -404,7 +414,23 @@ export default function TripScreen() {
           touch. Same shape as the day sheet in `trip-days.tsx`. */}
       {renaming ? (
         <Modal visible transparent animationType="slide" onRequestClose={() => setRenaming(false)}>
-          <View style={styles.backdrop}>
+          {/* **`KeyboardAvoidingView`, because the sheet is pinned to the
+              bottom and `autoFocus` opens the keyboard over it.** Reported
+              from a device: "you cant see what you are typing or anything."
+              Typing worked — the field had focus and the state updated — so
+              it read as a rendering bug when it was a positioning one: the
+              field, the hint and the Save button were all behind the
+              keyboard. `backdrop` is `justifyContent: 'flex-end'`, so
+              `padding` lifts the sheet by exactly the keyboard's height.
+
+              No `keyboardVerticalOffset`: a Modal covers the whole screen,
+              navigation header included, so this view's top IS the screen's
+              top and there is nothing above it to subtract. An offset is
+              what you need when the avoiding view starts below a header. */}
+          <KeyboardAvoidingView
+            style={styles.backdrop}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          >
             <Pressable
               style={styles.backdropFill}
               onPress={() => setRenaming(false)}
@@ -477,7 +503,7 @@ export default function TripScreen() {
                 </ThemedText>
               </Pressable>
             </View>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
       ) : null}
     </ThemedView>

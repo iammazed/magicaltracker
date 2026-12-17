@@ -1121,6 +1121,36 @@ header. That tap landed on the backdrop and did nothing. Wrapping the sheet in t
 instead would put a press responder above the ScrollView and the note field and have them
 negotiate every touch.
 
+**A bottom-pinned sheet with a text field in it needs `KeyboardAvoidingView`, and the symptom
+reads as a rendering bug.** Reported on 2026-12-17 against the trip rename sheet: "you cant see
+what you are typing or anything. If you type it does pick up the changes, but you just dont know
+what you are typing." Nothing was wrong with the ink — the field already set `color: theme.text`
+— and nothing was wrong with the state. `backdrop` is `flex: 1, justifyContent: 'flex-end'`, so
+the sheet sits on the bottom edge, and `autoFocus` brings the keyboard up over it. The field, the
+hint beneath it and the Save button were all behind the keyboard. **Typing worked, which is what
+made it read as a drawing fault rather than a position one** — a field you can type into but not
+see looks like a colour bug, and the colour is the first thing anybody checks.
+
+`behavior` is `'padding'` on iOS, which adds the keyboard's height as bottom padding and lifts a
+`flex-end` child by exactly that much. **No `keyboardVerticalOffset`**: a `Modal` covers the whole
+screen including the navigation header, so the avoiding view's top IS the screen's top and there
+is nothing above it to subtract. An offset is what a view mounted BELOW a header needs, and adding
+one here pushes the sheet up by a header's height for no reason.
+
+The sheet needs a `maxHeight` for this to be safe. The day sheet has `85%` and the rename sheet's
+content is four fixed rows; a tall sheet with no ceiling would be pushed off the top of the screen
+instead of shrinking.
+
+**`KeyboardAvoidingView` appeared nowhere in this app before that fix**, so the whole class was
+worth a sweep rather than the one reported instance. Three sheets contain a text field:
+`trip/[id].tsx` (reported), `trip-days.tsx`'s day sheet (the same bottom-pinned shape, and
+**unreported only because the note is behind `dayNotes` and premium is false for everyone** — a
+trap set for whoever first subscribes), and `trip-stay.tsx`, which is **deliberately left alone**:
+its backdrop is `justifyContent: 'center'` with `maxHeight: '75%'`, so the field sits in the upper
+half and the keyboard does not reach it on any current phone. Changing a screen nobody has
+complained about, on a platform that cannot be rendered from this machine, is how the widget took
+three goes.
+
 **Choosing what the day is stays free; the day note is premium — under `dayNotes`, not `notes`.**
 They share an implementation and nothing else: a visit note is written afterwards about a meal
 you ate, so "write down what the meal was actually like" on a day you have not had yet reads as a
