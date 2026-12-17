@@ -1978,6 +1978,51 @@ installed binary in minutes with no build and no review — which is what makes 
 surface that cannot be rendered on Windows tolerable at all. Confirm the fingerprint still matches
 the installed build before publishing, or the update reaches nobody while reporting success.
 
+### "Off-centre" meant off centre, and overflow was eating the type
+
+The fourth report on the same widget, and it contained two faults that had each survived three
+rounds. Both are recorded because the wrong reading was defensible each time and the right one
+was in the words.
+
+**"Off-centre" was read as "crooked" twice, and it meant "not centred".** The first fix chased a
+real `minimumScaleFactor` artefact — a shrinking `Text` keeps the width it was offered and centres
+the scaled glyphs in it, so two lines shrinking by different amounts sit at different indents —
+and pinned every line to the leading edge to cure it. The complaint came back twice more, the
+third time as "it may be left aligned as there is a lot of open space on the right." It was left
+aligned, deliberately, by me. **When a report names a direction, take the direction literally
+before reaching for a mechanism that explains it away.** The artefact was real and is handled by
+the scale floors, which is where it belonged all along.
+
+So alignment is now **per family**: `center` for `systemSmall`, `leading` for `systemMedium`. A
+square widget holding a numeral and three short lines reads as a card when centred and as text
+that fell to one side when not; at 338pt wide, centring four short lines of different widths
+would put a ragged column down the middle, which is worse than any edge. One choice cannot serve
+both, which is why the earlier attempts to find one kept failing.
+
+**And the type sizes in the source were never the type sizes on the screen.** The medium layout
+had grown to six rows — name, dates, numeral, unit, a "1 of 7 booked" label, a bar and a booking
+line — inside roughly 126pt of usable height. SwiftUI resolves an overflowing stack by letting
+`minimumScaleFactor` shrink the text, so **raising every font size produced a layout that
+rendered smaller than the one before it.** "The fonts are still small" was not a disagreement
+about taste and not a delivery failure; it was overflow, and it is the second time on this
+surface that a reasonable-sounding fix made the reported symptom worse.
+
+The medium widget is four rows now and the row count is the fix: name and dates at opposite edges,
+numeral and unit on a shared baseline, the booking line, the bar. The dropped row is the one that
+was redundant anyway — "1 of 7 booked" sat above "6 still to book", two true statements about one
+fact. **The bar carries the proportion and the booking line carries the number**, and that split
+needs no second label.
+
+**The diagnostic to reach for first, on any stack inside a fixed-height box: count the rows
+against the height before touching a font size.** A `minimumScaleFactor` floor is what makes
+overflow silent — without one the text would clip and the fault would be obvious.
+
+**Four rounds on a surface that cannot be rendered from this machine is three too many, and the
+missing input was a screenshot.** Every round was reasoned from source, and every round the source
+was consistent with what was reported — which is exactly the condition under which reading more
+source produces another confident wrong answer. Ask for a photograph of the widget before the
+second attempt, not the fourth.
+
 ### Free and ungated, and not in `PremiumFeature`
 
 Three reasons, in order of weight. A widget is the strongest retention surface an app has,
