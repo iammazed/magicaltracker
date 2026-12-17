@@ -202,6 +202,15 @@ function RootLayout() {
                   preview of this exact list. */}
               <Stack.Screen name="journal" options={{ title: 'Journal' }} />
               <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+              {/* How to add the widget. A pushed screen rather than a modal
+                  because it is reference, not a task: somebody reads a step,
+                  leaves to do it on the home screen, and comes back. The
+                  control it describes is in iOS, so this is the only place
+                  the app can explain it at all. */}
+              <Stack.Screen
+                name="add-widget"
+                options={{ title: 'Home screen widget' }}
+              />
               <Stack.Screen
                 name="sign-in"
                 options={{ title: '', presentation: 'modal' }}

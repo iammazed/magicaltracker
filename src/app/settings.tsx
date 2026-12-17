@@ -34,6 +34,7 @@ import { useVisits } from '@/hooks/use-visits';
 import { describeBuild } from '@/lib/build-info';
 import { exportFilename, shareCsv, staysCsv, visitsCsv } from '@/lib/export-csv';
 import { SENTRY_ENABLED } from '@/lib/sentry';
+import { widgetAvailable } from '@/lib/widgets';
 
 /** SF Symbol on iOS, Material name elsewhere — the venue screen's helper. */
 const g = (ios: string, md: string): SymbolViewProps['name'] =>
@@ -374,6 +375,27 @@ export default function SettingsScreen() {
               : 'Two a trip, both the day before: the evening before your dining opens, and the morning before you travel. Nothing is sent to a server — they are scheduled on this phone from your own trips.'}
           </Note>
         </Section>
+
+        {/* ── Home screen ──────────────────────────────────────────
+            Only on a build that actually has the widget. `widgetAvailable()`
+            is false in Expo Go and in every binary before build 11, where a
+            row offering instructions would point at something absent. */}
+        {widgetAvailable() ? (
+          <Section title="Home screen">
+            <Group>
+              <Row
+                glyph={g('apps.iphone', 'widgets')}
+                label="Trip countdown widget"
+                sub="How to add it to your home screen"
+                onPress={() => router.push('/add-widget')}
+              />
+            </Group>
+            <Note>
+              Widgets are added from the home screen itself rather than from an
+              app, which is why this is instructions rather than a switch.
+            </Note>
+          </Section>
+        ) : null}
 
         {/* ── Export ───────────────────────────────────────────────── */}
         <Section title="Your data">

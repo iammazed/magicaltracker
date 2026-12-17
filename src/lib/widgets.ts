@@ -66,11 +66,19 @@ function resolveWidget(): WidgetHandle | null {
 /**
  * True when there is a widget to talk to at all.
  *
- * Exposed so a caller can skip the work of building a timeline on a build
- * that cannot use one, not so anything can report it to the user. There is
- * nothing for a person to do about it and nothing in Settings says a word:
- * a widget is added from the home screen, so the honest UI for "this build
- * has no widget support" is the widget simply not appearing in the gallery.
+ * Exposed so a caller can skip work that a build without a widget cannot
+ * use. **Never to report the state to the user** — there is nothing a person
+ * can do about it, so the honest UI for "this build has no widget support"
+ * is the widget simply not appearing in the gallery.
+ *
+ * Two callers, and the distinction matters. `WidgetSync` skips building a
+ * 64-entry timeline for nobody. `WidgetHint` and the Settings row hide the
+ * instructions for ADDING a widget, which is a different thing from
+ * announcing its absence: a walkthrough for something that is not in the
+ * binary is worse than silence, and build 11 was the first binary to contain
+ * a widget at all — every earlier one, and Expo Go, land here.
+ *
+ * Cheap to call during a render. `resolveWidget` caches, failure included.
  */
 export function widgetAvailable(): boolean {
   return resolveWidget() !== null;

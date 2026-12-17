@@ -11,6 +11,7 @@ import { Stamp } from '@/components/stamp';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TripPlanner } from '@/components/trip-planner';
+import { WidgetHint } from '@/components/widget-hint';
 import { OnThisDay } from '@/components/on-this-day';
 import { Wordmark } from '@/components/wordmark';
 import { AreaTone, Radius, Spacing } from '@/constants/theme';
@@ -334,6 +335,14 @@ export default function HomeScreen() {
               See `onthisday.ts`: the anniversary is exact, so this is a
               dozen days a year rather than a permanent fixture. */}
           <OnThisDay />
+
+          {/* ── The widget nobody can find ─────────────────────────
+              Gated on the native module, on there being a trip, and on not
+              having been dismissed, so for most launches it is nothing. It
+              sits here because the card it points at IS the countdown above
+              — and below OnThisDay, which is rarer and therefore worth the
+              higher slot on the days it appears. */}
+          <WidgetHint />
 
           {/* ── Every other trip ───────────────────────────────────
               The hero shows one. This is the only place the rest exist. */}
