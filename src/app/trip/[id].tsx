@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { PremiumTeaser } from '@/components/premium-gate';
 import { SkyCard, Stars } from '@/components/sky-card';
@@ -17,7 +17,7 @@ import { daysUntil, tripStatus, useTrips } from '@/hooks/use-trips';
 import { useVenues } from '@/hooks/use-venues';
 import { useVisits } from '@/hooks/use-visits';
 import { BOOKING_OPENS_AT, BOOKING_WINDOW_DAYS, bookingWindow, stayKind, type StayKind } from '@/lib/booking';
-import { datesBetween, formatRange, formatShort } from '@/lib/calendar';
+import { datesBetween, formatRange, formatShort, suggestedTripName } from '@/lib/calendar';
 import { formatCuisine } from '@/lib/labels';
 import { todayISO, type Trip } from '@/lib/local-db';
 import { formatMoney, formatMoneyWhole } from '@/lib/money';
@@ -27,7 +27,7 @@ export default function TripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const theme = useTheme();
-  const { trips, plansFor, removePlan, toggleBooked, setReservationTime, deleteTrip } =
+  const { trips, plansFor, removePlan, toggleBooked, setReservationTime, deleteTrip, renameTrip } =
     useTrips();
   const { data: venues } = useVenues();
   const { data: resorts } = useResorts();
@@ -88,6 +88,9 @@ export default function TripScreen() {
     trip.resort_id ? resorts.find((r) => r.id === trip.resort_id) : undefined,
   );
 
+  const [renaming, setRenaming] = useState(false);
+  const [draft, setDraft] = useState('');
+
   const confirmDelete = () =>
     Alert.alert('Delete this trip?', 'The dining list goes with it. Logged visits are kept.', [
       { text: 'Cancel', style: 'cancel' },
@@ -105,7 +108,15 @@ export default function TripScreen() {
     <ThemedView style={styles.container}>
       <Stack.Screen
         options={{
-          title: trip.name,
+          /* Empty, because the name is now IN the hero card where it can be
+             tapped. The working agreements settle this: if a screen and a
+             card would both carry the same title, the card wins and the
+             screen's goes — and here the card is also the only one of the two
+             that can carry an affordance. `venue/[id]` and `resort/[id]`
+             already head their own content the same way, and the back button
+             is a bare chevron under `headerBackButtonDisplayMode: 'minimal'`,
+             so nothing downstream reads this title. */
+          title: '',
           /* In the header rather than down beside "Delete trip", which is
              where it would have been buried. Sharing a plan is something
              people do repeatedly while a trip is being organised, and the
@@ -132,6 +143,27 @@ export default function TripScreen() {
             <ThemedText style={styles.eyebrow}>
               {status === 'current' ? 'HAPPENING NOW' : status === 'past' ? 'PAST TRIP' : 'UPCOMING'}
             </ThemedText>
+            {/* Renaming had no route at all before this: `name` was written
+                by `addTrip` and by nothing else, so a trip called April 2027
+                stayed called that for good. The word "Edit" is there rather
+                than a bare tappable title for the monorail bar crawl's
+                reason — a control with no affordance is reported as missing
+                by people looking straight at it. */}
+            <Pressable
+              onPress={() => {
+                setDraft(trip.name);
+                setRenaming(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`Trip name: ${trip.name}. Opens rename.`}
+              hitSlop={6}
+              style={({ pressed }) => [styles.nameRow, { opacity: pressed ? 0.7 : 1 }]}
+            >
+              <ThemedText numberOfLines={1} style={styles.name}>
+                {trip.name}
+              </ThemedText>
+              <ThemedText style={styles.nameEdit}>Edit</ThemedText>
+            </Pressable>
             {status === 'upcoming' ? (
               <View style={styles.countRow}>
                 <ThemedText style={styles.count}>{daysUntil(trip.start_date)}</ThemedText>
@@ -364,6 +396,90 @@ export default function TripScreen() {
           </ThemedText>
         </Pressable>
       </ScrollView>
+
+      {/* A sheet rather than `Alert.prompt`, which is iOS-only and would have
+          to be replaced the day Android happens. The backdrop is a SIBLING
+          painted behind the sheet, not a wrapper: wrapping would put a press
+          responder above the text field and have the two negotiate every
+          touch. Same shape as the day sheet in `trip-days.tsx`. */}
+      {renaming ? (
+        <Modal visible transparent animationType="slide" onRequestClose={() => setRenaming(false)}>
+          <View style={styles.backdrop}>
+            <Pressable
+              style={styles.backdropFill}
+              onPress={() => setRenaming(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+            />
+            <View style={[styles.sheet, { backgroundColor: theme.background }]}>
+              <View style={styles.sheetHead}>
+                <ThemedText type="smallBold">Trip name</ThemedText>
+                <Pressable
+                  onPress={() => setRenaming(false)}
+                  hitSlop={12}
+                  accessibilityRole="button"
+                >
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Cancel
+                  </ThemedText>
+                </Pressable>
+              </View>
+              <TextInput
+                value={draft}
+                onChangeText={setDraft}
+                placeholder={suggestedTripName(trip.start_date, trip.end_date)}
+                placeholderTextColor={theme.textFaint}
+                maxLength={60}
+                autoFocus
+                selectTextOnFocus
+                returnKeyType="done"
+                onSubmitEditing={() => {
+                  void renameTrip(trip.id, draft);
+                  setRenaming(false);
+                }}
+                /* A trip name is a proper noun somebody chose — "Mum's 60th"
+                   — so autocorrect is off for `trip-planner`'s reason: it
+                   "corrects" names nobody asked it to. Sentences-cased
+                   rather than words, which would capitalise every word of
+                   "the big one". */
+                autoCorrect={false}
+                autoCapitalize="sentences"
+                style={[
+                  styles.nameInput,
+                  {
+                    backgroundColor: theme.backgroundElement,
+                    borderColor: theme.border,
+                    color: theme.text,
+                  },
+                ]}
+              />
+              {/* Says what clearing it does, because the field is never
+                  allowed to be empty and a save that silently renames the
+                  trip back to the dates would read as the edit failing. */}
+              <ThemedText type="small" themeColor="textFaint">
+                Leave it blank to go back to {suggestedTripName(trip.start_date, trip.end_date)}
+              </ThemedText>
+              <Pressable
+                onPress={() => {
+                  void renameTrip(trip.id, draft);
+                  setRenaming(false);
+                }}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.saveName,
+                  {
+                    backgroundColor: pressed ? theme.accentPressed : theme.accent,
+                  },
+                ]}
+              >
+                <ThemedText type="smallBold" style={{ color: theme.onAccent }}>
+                  Save
+                </ThemedText>
+              </Pressable>
+            </View>
+          </View>
+        </Modal>
+      ) : null}
     </ThemedView>
   );
 }
@@ -530,6 +646,44 @@ const styles = StyleSheet.create({
   hero: { minHeight: 140 },
   heroInner: { padding: Spacing.four, gap: Spacing.one },
   eyebrow: { color: 'rgba(255,255,255,0.7)', fontSize: 11, fontWeight: '700', letterSpacing: 1.4 },
+  /* Literals, because this sits on the sky gradient, which is dark in both
+     schemes — a theme token would invert and vanish. Same rule as the rest of
+     this card. 20pt is under the inherited 24 line height, so it is not the
+     cropping trap the share card's ring hit, but it is set anyway. */
+  nameRow: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
+  name: { color: '#FFFFFF', fontSize: 20, lineHeight: 26, fontWeight: '700', flexShrink: 1 },
+  nameEdit: { color: '#E5B45F', fontSize: 12, fontWeight: '600' },
+  backdrop: { flex: 1, justifyContent: 'flex-end' },
+  /* `StyleSheet.absoluteFillObject` is not in the RN 0.86 types, hence the
+     explicit offsets — the same note as `trip-days.tsx`. */
+  backdropFill: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+  },
+  sheet: {
+    padding: Spacing.four,
+    paddingBottom: Spacing.six,
+    gap: Spacing.three,
+    borderTopLeftRadius: Radius.large,
+    borderTopRightRadius: Radius.large,
+  },
+  sheetHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  nameInput: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: Radius.medium,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.three,
+    fontSize: 16,
+  },
+  saveName: {
+    alignItems: 'center',
+    paddingVertical: Spacing.three,
+    borderRadius: Radius.medium,
+  },
   countRow: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
   count: { color: '#E5B45F', fontSize: 46, lineHeight: 50, fontWeight: '700' },
   countUnit: { color: 'rgba(255,255,255,0.75)', fontSize: 15 },

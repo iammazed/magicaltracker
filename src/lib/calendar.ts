@@ -254,3 +254,44 @@ export function formatShort(iso: string): string {
   const date = new Date(Date.UTC(parsed.year, parsed.month, parsed.day));
   return `${DAYS_SHORT[date.getUTCDay()]}, ${MONTHS[parsed.month].slice(0, 3)} ${parsed.day}`;
 }
+
+/**
+ * The name a trip gets when nobody types one: `April 2027`, or
+ * `Mar – Apr 2027` when it straddles two months.
+ *
+ * **Lifted here out of `TripPlanner`, because renaming needs the same rule.**
+ * It was a `useMemo` inside that component, which was fine while creating a
+ * trip was the only thing that named one. Clearing the name on a rename has
+ * to fall back to exactly what creating it would have produced, and a second
+ * copy of the month table is how the two come to disagree about a trip that
+ * crosses a year.
+ *
+ * Pure and here rather than in a hook for `datesBetween`'s reason: this file
+ * imports nothing, so it stays testable headlessly with `npx tsx`.
+ *
+ * Both ends are nullable because the planner's are: a half-filled form has a
+ * start and no end, and neither is an error worth a cast at the call site.
+ *
+ * Returns `''` for a missing or unparseable start, which both callers already
+ * treat as "no name yet" — the planner cannot save without dates, and
+ * `renameTrip` keeps the existing name rather than storing an empty one.
+ */
+export function suggestedTripName(
+  startISO: string | null | undefined,
+  endISO?: string | null,
+): string {
+  const start = startISO ? parseISO(startISO) : null;
+  if (!start) return '';
+
+  const startLabel = `${MONTHS[start.month]} ${start.year}`;
+  if (!endISO) return startLabel;
+
+  const end = parseISO(endISO);
+  if (!end) return startLabel;
+  if (start.month === end.month && start.year === end.year) return startLabel;
+
+  // The END year, because a trip crossing New Year is named for where it
+  // finishes — `Dec – Jan 2028` rather than 2027, which would read as a trip
+  // that ended before it started.
+  return `${MONTHS[start.month].slice(0, 3)} – ${MONTHS[end.month].slice(0, 3)} ${end.year}`;
+}

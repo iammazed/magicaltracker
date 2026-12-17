@@ -2209,7 +2209,35 @@ countdown is what someone opened the app for.
 
 **The trip name is derived from the dates, not asked for.** "What do I call this trip?" is a
 question nobody wants between choosing dates and seeing a countdown, and `April 2027` is what they
-would have typed. It stays editable.
+would have typed.
+
+**"It stays editable" was written here and was false for months.** `name` was written by `addTrip`
+and by no other statement in the app, so a trip was called whatever the planner derived and stayed
+that way for good. Reported from use on 2026-12-16 — "surprisingly that currently does not exist" —
+and the surprise is the point: the line above had claimed the opposite the whole time, so anybody
+reading this file would have assumed it worked and anybody reading the code would have had no
+reason to look. **Exactly the shape of `setResort` having no caller**, which this file also records,
+and of the booked pill vanishing when a meal moved onto a day. All three were a capability
+described in prose with no code path, and in none of the three did anything fail.
+
+`renameTrip` is in `use-trips`. Two things about it are load-bearing:
+
+- **Blank falls back to the derived name rather than storing an empty string.** Every screen prints
+  `trip.name` directly, so `''` is a trip with no name anywhere — and the fallback is already
+  written down, because it is whatever creating the trip would have produced. That is why
+  `suggestedTripName` moved out of `TripPlanner` and into `calendar.ts`: creating and renaming must
+  agree, and a second copy of the month table is how they come to disagree about a trip crossing a
+  year. Nine headless cases, including `Dec – Jan 2028` taking the END year.
+- **The name is now in the hero card and the navigation title is empty.** The name had only ever
+  been the header title, which is why there was nothing to tap — and the rule for this was already
+  here: if a screen and a card would both carry the same title, the card wins and the screen's goes.
+  The card is also the only one of the two that can carry an affordance, so it reads `April 2027
+  Edit` rather than being a silently tappable title. `headerBackButtonDisplayMode: 'minimal'` means
+  nothing downstream reads the title it replaced.
+
+**The general rule, and this file is now three for three on it:** a sentence here saying the app can
+do something is a claim about code, and the cheap check is to grep for the writer. A capability with
+no caller fails silently and forever, because there is nothing to fail.
 
 **The first-run pass is the retention play, not a nicety.** A new install gets "which of these
 have you eaten at?" over two dozen well-known places, and thirty seconds later has a populated

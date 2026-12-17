@@ -11,7 +11,7 @@ import { FREE_TRIP_LIMIT, usePremium } from '@/hooks/use-premium';
 import { useTheme } from '@/hooks/use-theme';
 import { useTrips } from '@/hooks/use-trips';
 import { STAY_OTHER_MAX } from '@/lib/booking';
-import { nightsBetween } from '@/lib/calendar';
+import { nightsBetween, suggestedTripName } from '@/lib/calendar';
 import { todayISO } from '@/lib/local-db';
 import { foldForSearch } from '@/lib/search';
 
@@ -76,20 +76,10 @@ export function TripPlanner({
   const today = useMemo(() => todayISO(), []);
   const atLimit = !isPremium && trips.length >= FREE_TRIP_LIMIT;
 
-  /** `April 2027`, or `Mar – Apr 2027` when the trip straddles two months. */
-  const suggestedName = useMemo(() => {
-    if (!start) return '';
-    const [sy, sm] = start.split('-');
-    const months = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December',
-    ];
-    const startLabel = `${months[Number(sm) - 1]} ${sy}`;
-    if (!end) return startLabel;
-    const [ey, em] = end.split('-');
-    if (sm === em && sy === ey) return startLabel;
-    return `${months[Number(sm) - 1].slice(0, 3)} – ${months[Number(em) - 1].slice(0, 3)} ${ey}`;
-  }, [start, end]);
+  /** `April 2027`, or `Mar – Apr 2027` when the trip straddles two months.
+   *  Shared with `renameTrip`, which has to fall back to exactly the name
+   *  creating the trip would have given it. */
+  const suggestedName = useMemo(() => suggestedTripName(start, end), [start, end]);
 
   const finalName = name.trim() || suggestedName;
   const canSave = !!start && !!end && finalName.length > 0 && !atLimit;

@@ -9,6 +9,7 @@ import {
 } from 'react';
 
 import { cleanStayOther, onePlaceToSleep } from '@/lib/booking';
+import { suggestedTripName } from '@/lib/calendar';
 import {
   todayISO,
   type DayKind,
@@ -16,6 +17,17 @@ import {
   type TripDay,
   type TripPlan,
 } from '@/lib/local-db';
+
+/**
+ * The longest trip name the app's layouts survive.
+ *
+ * It lands in a navigation header title, on the widget at 15pt and on the
+ * shared itinerary poster, none of which can show a paragraph. Capped at the
+ * write so there is one rule instead of three different ellipses — and
+ * generous enough that no plausible name hits it: "Christmas at the Grand
+ * Floridian 2027" is 38.
+ */
+const MAX_TRIP_NAME = 60;
 
 /**
  * Trips and the planning list.
@@ -124,6 +136,49 @@ function useTripsStore() {
       await refresh();
     },
     [db, refresh],
+  );
+
+  /**
+   * Rename a trip.
+   *
+   * **This did not exist, and the working agreements claimed it did** — "the
+   * trip name is derived from the dates, not asked for. It stays editable"
+   * was true of the field in `TripPlanner` and of nothing afterwards. `name`
+   * was written by `addTrip` and by no other statement in the app, so a trip
+   * called `April 2027` stayed called that forever. Same family as `setResort`
+   * having had no caller for months: a capability described in prose, with no
+   * code path and nothing failing.
+   *
+   * **Blank falls back to the derived name rather than being stored.** Every
+   * screen prints `trip.name` directly and the navigation header takes it as
+   * a title, so an empty string is a trip with no name anywhere — and the
+   * answer to "what should it be called then" is already written down: it is
+   * what creating it would have produced. `suggestedTripName` is shared with
+   * the planner for exactly that reason.
+   *
+   * Trimmed, and capped at a length the layouts survive. The name lands in a
+   * header title, on a widget at 15pt and on a shared poster, none of which
+   * can show a paragraph; truncation at the write beats three different
+   * ellipses.
+   */
+  const renameTrip = useCallback(
+    async (tripId: string, name: string) => {
+      const trip = trips.find((t) => t.id === tripId);
+      const typed = name.trim().slice(0, MAX_TRIP_NAME);
+      const clean =
+        typed || (trip ? suggestedTripName(trip.start_date, trip.end_date) : '');
+      // Nothing to write, and nothing sensible to fall back to either. Keeping
+      // the existing name beats blanking it.
+      if (!clean) return;
+      await db.runAsync(
+        `UPDATE trips SET name = ?, updated_at = ?, synced_at = NULL WHERE id = ?`,
+        clean,
+        new Date().toISOString(),
+        tripId,
+      );
+      await refresh();
+    },
+    [db, refresh, trips],
   );
 
   const setResort = useCallback(
@@ -416,6 +471,7 @@ function useTripsStore() {
     setDay,
     addTrip,
     deleteTrip,
+    renameTrip,
     setResort,
     setStayOther,
     setSplitStay,
