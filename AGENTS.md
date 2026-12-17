@@ -1891,6 +1891,63 @@ store the whole thing as two-byte characters. An ASCII grep then reports the wid
 a bundle that contains it. That produced a confident wrong diagnosis once, and a "fix" to a
 non-existent bug, before the encoding was the thing that got checked.
 
+### A `Spacer` spends space on nothing, which took three goes to learn
+
+The medium widget was reported as bland twice, and the first fix made it no better. Worth
+recording in full because the wrong diagnosis was reasonable both times.
+
+**Build 12's attempt was wrong in a way that typechecked, exported and verified clean.** The
+original layout was an `HStack` of two `VStack`s with a `Spacer` between them, which put the
+number against the left edge and the trip against the right with a hole in the middle. That was
+replaced by one column — and two VERTICAL `Spacer`s, which moved the hole from the middle to
+between the rows, left the number hugging the left of a 338pt box, and nudged the type by about
+15%. Reported again, in almost the same words: "still small font and very spaced out and
+empty/bland."
+
+**A `Spacer` is not layout, it is the absence of layout.** It fills with nothing, so any box whose
+widest element is a short phrase has nothing to spend the remaining width on — and the only way to
+make a 338pt row look deliberate with a short phrase in it is to shrink everything until the
+emptiness reads as margin. That is the trap, and type-size nudges are its symptom, not its cure.
+A `Spacer` earns its place when it holds two REAL things apart, which is why the name and the
+dates now sit at opposite ends of one row and the only vertical one anchors the bar to the
+bottom.
+
+**The fix is information shaped like the space available.** A dining progress bar spans the full
+width because a bar is the one element that WANTS to be 338pt wide, and it says something that
+changes as the trip is planned. `CountdownProps` therefore carries `booked` and `total` as
+NUMBERS — the one deliberate exception to that type being display-ready strings, because a ratio
+cannot be recovered from `6 still to book` and dividing two integers is arithmetic rather than a
+judgement the untestable extension has to make.
+
+**`tint` exists and `@expo/ui`'s modifier directory listing does not show it.** It is declared
+inline in `modifiers/index.d.ts` rather than as its own file, so `ls` reports no way to colour a
+`ProgressView` and the type definitions report the opposite. That nearly cost a hand-rolled bar
+built out of backgrounds and frames. **Grep the index, do not list the directory.** The track
+behind the bar is the system's own and still cannot be coloured, which is the one part of this
+left unverified until it is on a screen.
+
+**`fill` has to be applied per layout, not once per element.** `frame({ maxWidth: 1000 })` on the
+trip name is right in the small widget and wrong in the medium one, where the name shares a row
+with the dates and a full-width line shoves its neighbour off the edge. `solo` spreads it only
+into the single-column layout for that reason.
+
+**Raising the `minimumScaleFactor` floors was the other half of the alignment fix.** A line that
+never shrinks cannot be centred by shrinking, so the crooked-glyph artefact is prevented rather
+than corrected. 0.6 let a 46pt numeral fall to 28pt before anything stopped it.
+
+**And the delivery lesson, which cost a round of its own.** When the report came back a second
+time the instinct was that the update had not landed — it had. The layout is rewritten into App
+Group storage at module scope on EVERY launch (`WidgetObject.swift` line 8), the extension
+re-reads it from storage on EVERY render (`EntryView.swift` line 28), and its JS cache is keyed by
+the layout source string itself, so a changed layout is a different key. **There is no stale-layout
+path, so "it looks the same" always means the design is the same, never that the code did not
+arrive.** Check the mechanism once, write it down, and then believe the tester.
+
+**All of this ships over the air.** The layout lives in the JS bundle, so a rewrite reaches an
+installed binary in minutes with no build and no review — which is what makes iterating on a
+surface that cannot be rendered on Windows tolerable at all. Confirm the fingerprint still matches
+the installed build before publishing, or the update reaches nobody while reporting success.
+
 ### Free and ungated, and not in `PremiumFeature`
 
 Three reasons, in order of weight. A widget is the strongest retention surface an app has,

@@ -1,4 +1,4 @@
-import { HStack, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import { HStack, ProgressView, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import {
   containerBackground,
   font,
@@ -9,6 +9,7 @@ import {
   monospacedDigit,
   multilineTextAlignment,
   opacity,
+  tint,
 } from '@expo/ui/swift-ui/modifiers';
 import { createWidget, type WidgetEnvironment } from 'expo-widgets';
 
@@ -105,19 +106,31 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
    * FRAMES and the frames were already flush; it is the glyphs inside them
    * that moved.
    *
+   * **The scale floors were also raised**, which is the other half of the
+   * same fix. A line that never shrinks cannot be centred by shrinking, so
+   * the artefact is prevented rather than corrected — 0.6 let a 46pt numeral
+   * fall to 28pt before anything stopped it.
+   *
    * `maxWidth` is a large finite number rather than Infinity on purpose.
    * `.frame(maxWidth:)` clamps to whatever width is actually offered, so
    * inside a 158pt widget 1000 and infinity are the same layout — and a
    * finite number cannot be lost or turned into null crossing into Swift,
    * which is not a thing worth discovering on a home screen.
+   *
+   * **`fill` is applied per layout, not once per element.** In the medium
+   * widget the name shares a row with the dates and the headline shares one
+   * with its unit, and a line that expands to the full width would shove its
+   * neighbour off the edge. That is the bug this very modifier caused the
+   * first time it was added to `name` unconditionally.
    */
   const fill = frame({ maxWidth: 1000, alignment: 'leading' });
   const leading = multilineTextAlignment('leading');
+  const solo = wide ? [] : [fill];
 
   // An empty state's headline is words, not a numeral, so it cannot take the
-  // numeral's size. 46pt would wrap "No trip yet" onto three lines.
+  // numeral's size. 54pt would wrap "No trip yet" onto three lines.
   const empty = props.phase === 'empty';
-  const headlineSize = empty ? (wide ? 26 : 22) : wide ? 62 : 46;
+  const headlineSize = empty ? (wide ? 28 : 22) : wide ? 68 : 54;
 
   /**
    * `monospacedDigit` so the number does not twitch sideways as it counts
@@ -125,10 +138,6 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
    * "11 days to go" and "14 days to go" would sit at visibly different
    * widths on consecutive mornings, on a view whose whole job is to be
    * glanced at in the same place every day.
-   *
-   * No `fill` in the wide layout: there the headline shares an HStack with
-   * the caption, and a line that expands to the full width would shove the
-   * caption off the edge.
    */
   const headline = (
     <Text
@@ -136,10 +145,10 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
         font({ size: headlineSize, weight: 'bold' }),
         foregroundStyle(white),
         lineLimit(1),
-        minimumScaleFactor(0.6),
+        minimumScaleFactor(0.75),
         monospacedDigit(),
         leading,
-        ...(wide ? [] : [fill]),
+        ...solo,
       ]}
     >
       {props.headline}
@@ -149,12 +158,12 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
   const caption = (
     <Text
       modifiers={[
-        font({ size: wide ? 15 : 12, weight: 'medium' }),
+        font({ size: wide ? 17 : 13, weight: 'medium' }),
         foregroundStyle(white),
         opacity(0.75),
         lineLimit(1),
         leading,
-        ...(wide ? [] : [fill]),
+        ...solo,
       ]}
     >
       {props.caption}
@@ -164,12 +173,12 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
   const name = (
     <Text
       modifiers={[
-        font({ size: wide ? 15 : 12, weight: 'semibold' }),
+        font({ size: wide ? 16 : 14, weight: 'semibold' }),
         foregroundStyle(gold),
         lineLimit(1),
-        minimumScaleFactor(0.7),
+        minimumScaleFactor(0.85),
         leading,
-        fill,
+        ...solo,
       ]}
     >
       {props.trip}
@@ -179,13 +188,13 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
   const dates = (
     <Text
       modifiers={[
-        font({ size: wide ? 12 : 11, weight: 'regular' }),
+        font({ size: wide ? 13 : 13, weight: 'regular' }),
         foregroundStyle(white),
         opacity(0.6),
         lineLimit(1),
-        minimumScaleFactor(0.8),
+        minimumScaleFactor(0.85),
         leading,
-        fill,
+        ...solo,
       ]}
     >
       {props.dates}
@@ -195,11 +204,11 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
   const booking = (
     <Text
       modifiers={[
-        font({ size: wide ? 12 : 11, weight: 'medium' }),
+        font({ size: wide ? 13 : 13, weight: 'medium' }),
         foregroundStyle(white),
         opacity(0.85),
         lineLimit(1),
-        minimumScaleFactor(0.8),
+        minimumScaleFactor(0.85),
         leading,
         fill,
       ]}
@@ -209,37 +218,97 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
   );
 
   /**
-   * **The medium widget is one column, not two.**
+   * **The dining bar, which is what stops the medium widget reading as empty.**
    *
-   * It was an HStack of two VStacks with a `Spacer` between them, which is
-   * what put the number hard against the left edge and the trip against the
-   * right with a hole in the middle — reported as "a lot of open space in
-   * the middle. Text is small." Both halves of that came from the same
-   * decision: a Spacer spends the extra width on nothing, so the only way
-   * to fill 338pt was to make everything small enough to look deliberate,
-   * and it still read as two unrelated columns.
+   * Reported from a device: "a lot of open space in the middle. Text is
+   * small. Feels bland." The first attempt at that moved the hole from the
+   * middle to the bottom and nudged the type, which did not fix it — a
+   * `Spacer` spends width and height on NOTHING, so a layout whose widest
+   * element is a short phrase has nothing to fill 338pt with. A bar is
+   * information that happens to be shaped like the space available.
    *
-   * One column spends the width on TYPE instead. The number and its unit sit
-   * on a shared text baseline so they read as the phrase somebody would
-   * say — "47 days to go" — at 62pt rather than 52, with the trip above it
-   * and the detail beneath. Nothing is pushed to an edge, so there is no
-   * middle left to be empty.
+   * It is tinted white rather than gold deliberately. Gold is load-bearing
+   * in this app and marks reward; the trip name is already carrying it here,
+   * and a second gold element on the same small surface spends the signal.
+   * The track is the system's own and cannot be coloured, which is the one
+   * thing about this that is unverified until it is on a screen.
+   *
+   * **The count is printed beside it, never carried by the bar alone.** A
+   * proportion is not a number, and "how many still to book" is the question
+   * somebody is actually asking.
+   */
+  const ratio = props.total === 0 ? 0 : props.booked / props.total;
+  const progress = (
+    <ProgressView value={ratio} modifiers={[tint(white), frame({ maxWidth: 1000 })]} />
+  );
+
+  // Concatenated rather than a template literal: the `'widget'` directive
+  // turns this whole function into a template literal of its own source, and
+  // a backtick inside it is one more thing that has to survive that
+  // transform intact. Not worth the risk for a string this simple.
+  const progressLabel = (
+    <Text
+      modifiers={[
+        font({ size: 13, weight: 'medium' }),
+        foregroundStyle(white),
+        opacity(0.85),
+        lineLimit(1),
+      ]}
+    >
+      {props.booked + ' of ' + props.total + ' booked'}
+    </Text>
+  );
+
+  /**
+   * **The medium widget spends its width on two edges and a bar.**
+   *
+   * The name and the dates sit at opposite ends of one row, so the `Spacer`
+   * between them is holding two real things apart rather than padding a hole
+   * — which is the distinction the previous two attempts both missed. Then
+   * the number at 68pt with its unit on a shared baseline, then the bar
+   * across the full width with the count above it.
+   *
+   * There is exactly ONE vertical `Spacer`, and it sits above the bar so the
+   * bar is anchored to the bottom edge. The remaining slack is roughly 15pt
+   * on a 158pt-tall widget, which reads as breathing room rather than as a
+   * gap.
+   *
+   * A known mild redundancy, left in deliberately until it can be seen: once
+   * the booking window is open, `props.booking` reads "6 still to book"
+   * beneath a label reading "1 of 7 booked". Two true statements rather than
+   * one wrong one, and before the window opens they say entirely different
+   * things — "Dining opens in 34 days" is the fact `booking.ts` exists for.
    */
   if (wide) {
     return (
-      <VStack modifiers={[ground]} alignment="leading" spacing={0}>
-        {props.trip === '' ? null : name}
-        <Spacer />
+      <VStack modifiers={[ground]} alignment="leading" spacing={2}>
+        {props.trip === '' ? null : (
+          <HStack spacing={8}>
+            {name}
+            <Spacer />
+            {props.dates === '' ? null : dates}
+          </HStack>
+        )}
         {/* `firstTextBaseline`, so the unit sits on the numeral's baseline
-            rather than being centred against a 62pt line box, which would
+            rather than being centred against a 68pt line box, which would
             float it halfway up the digits. */}
         <HStack alignment="firstTextBaseline" spacing={8}>
           {headline}
           {caption}
         </HStack>
         <Spacer />
-        {props.dates === '' ? null : dates}
-        {props.booking === '' ? null : booking}
+        {props.total === 0 ? (
+          props.booking === '' ? null : booking
+        ) : (
+          <VStack alignment="leading" spacing={4}>
+            <HStack spacing={8}>
+              {progressLabel}
+              <Spacer />
+              {props.booking === '' ? null : booking}
+            </HStack>
+            {progress}
+          </VStack>
+        )}
       </VStack>
     );
   }
@@ -249,6 +318,11 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
    * line is worth the last row — the booking line when there is one, the
    * dates otherwise. Two rows of small print at this size is a paragraph, and
    * the booking line is the fact that is actually changing.
+   *
+   * **No bar here.** 158pt of height is already carrying a 54pt numeral, and
+   * the complaint about this size was that the type was small and crooked
+   * rather than that it was bland. Adding a row would make the numeral
+   * smaller, which is the opposite of the fix.
    */
   return (
     <VStack modifiers={[ground]} alignment="leading" spacing={0}>

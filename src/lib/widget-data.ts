@@ -87,6 +87,20 @@ export type CountdownProps = {
   dates: string;
   /** The booking line, or `''` when there is nothing worth saying. */
   booking: string;
+  /**
+   * How many of the trip's dining plans are ticked booked, and how many
+   * there are.
+   *
+   * **Numbers rather than a formatted string, which is the one exception to
+   * this type being display-ready.** The rule above holds for anything the
+   * widget would otherwise have to decide — pluralising, choosing a word —
+   * because the extension cannot be tested. A progress bar needs a RATIO,
+   * and a ratio cannot be recovered from `6 still to book`. The layout does
+   * `booked / total` and nothing else, which is arithmetic rather than a
+   * judgement, and `total === 0` is the one case it branches on.
+   */
+  booked: number;
+  total: number;
   /** Where tapping the widget goes. */
   url: string;
 };
@@ -142,7 +156,12 @@ function tripOn(sorted: Trip[], day: string): Trip | null {
  * it has no outstanding count worth printing, and `''` lets the layout drop
  * the line instead of reserving space for a sentence that says nothing.
  */
-function bookingLine(trip: Trip, day: string, input: WidgetInput): string {
+function bookingLine(
+  trip: Trip,
+  day: string,
+  input: WidgetInput,
+  counts: { booked: number; total: number },
+): string {
   const ownership = trip.resort_id ? input.ownershipById.get(trip.resort_id) : undefined;
   const kind = stayKind(trip, ownership ? { ownership } : undefined);
   const window = bookingWindow(trip, day, kind);
@@ -162,9 +181,8 @@ function bookingLine(trip: Trip, day: string, input: WidgetInput): string {
   }
 
   if (window.state === 'open') {
-    const mine = input.plans.filter((p) => p.trip_id === trip.id);
-    if (mine.length === 0) return 'Dining is open';
-    const toBook = mine.filter((p) => !p.booked).length;
+    if (counts.total === 0) return 'Dining is open';
+    const toBook = counts.total - counts.booked;
     if (toBook === 0) return 'Everything booked';
     return `${toBook} still to book`;
   }
@@ -184,12 +202,23 @@ function propsFor(trip: Trip | null, day: string, input: WidgetInput): Countdown
       trip: '',
       dates: '',
       booking: '',
+      booked: 0,
+      total: 0,
       url: 'magicaltracker://',
     };
   }
 
   const dates = formatRange(trip.start_date, trip.end_date);
-  const booking = bookingLine(trip, day, input);
+
+  // Counted once here and handed to both the line and the props, rather than
+  // filtered twice. `bookingLine` used to do its own pass; two passes over
+  // the same array with the same predicate is how the sentence and the bar
+  // come to disagree the day one of them is changed.
+  const mine = input.plans.filter((p) => p.trip_id === trip.id);
+  const total = mine.length;
+  const booked = mine.filter((p) => p.booked).length;
+
+  const booking = bookingLine(trip, day, input, { booked, total });
 
   if (day < trip.start_date) {
     const days = daysBetween(day, trip.start_date);
@@ -200,6 +229,8 @@ function propsFor(trip: Trip | null, day: string, input: WidgetInput): Countdown
       trip: trip.name,
       dates,
       booking,
+      booked,
+      total,
       url: tripUrl(trip.id),
     };
   }
@@ -217,6 +248,8 @@ function propsFor(trip: Trip | null, day: string, input: WidgetInput): Countdown
     trip: trip.name,
     dates,
     booking,
+    booked,
+    total,
     url: tripUrl(trip.id),
   };
 }
