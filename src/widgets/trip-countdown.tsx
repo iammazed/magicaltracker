@@ -137,7 +137,7 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
   // An empty state's headline is words, not a numeral, so it cannot take the
   // numeral's size. 54pt would wrap "No trip yet" onto three lines.
   const empty = props.phase === 'empty';
-  const headlineSize = empty ? (wide ? 26 : 22) : wide ? 62 : 54;
+  const headlineSize = empty ? (wide ? 26 : 22) : wide ? 64 : 54;
 
   /**
    * `monospacedDigit` so the number does not twitch sideways as it counts
@@ -165,7 +165,7 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
   const caption = (
     <Text
       modifiers={[
-        font({ size: wide ? 19 : 14, weight: 'medium' }),
+        font({ size: wide ? 20 : 14, weight: 'medium' }),
         foregroundStyle(white),
         opacity(0.75),
         lineLimit(1),
@@ -181,7 +181,7 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
   const name = (
     <Text
       modifiers={[
-        font({ size: wide ? 17 : 14, weight: 'semibold' }),
+        font({ size: wide ? 18 : 14, weight: 'semibold' }),
         foregroundStyle(gold),
         lineLimit(1),
         minimumScaleFactor(0.85),
@@ -196,7 +196,7 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
   const dates = (
     <Text
       modifiers={[
-        font({ size: wide ? 14 : 12, weight: 'regular' }),
+        font({ size: wide ? 15 : 12, weight: 'regular' }),
         foregroundStyle(white),
         opacity(0.6),
         lineLimit(1),
@@ -212,13 +212,13 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
   const booking = (
     <Text
       modifiers={[
-        font({ size: wide ? 15 : 12, weight: 'medium' }),
+        font({ size: wide ? 16 : 12, weight: 'medium' }),
         foregroundStyle(white),
         opacity(0.85),
         lineLimit(1),
         minimumScaleFactor(0.85),
         textAlign,
-        fill,
+        ...solo,
       ]}
     >
       {props.booking}
@@ -226,51 +226,66 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
   );
 
   /**
-   * **The dining bar, which is what stops the medium widget reading as empty.**
+   * **The dining bar, which is what spends the medium widget's width.**
    *
-   * A `Spacer` spends width on NOTHING, so a layout whose widest element is a
-   * short phrase has nothing to fill 338pt with. A bar is information that
-   * happens to be shaped like the space available.
+   * A screenshot settled what it does: the bar renders, and at 0 of 7 booked
+   * a `ProgressView` draws nothing but its own track, which on this gradient
+   * is a faint line. That is honest — nothing is booked — and it is quieter
+   * than it should be.
    *
-   * It is tinted white rather than gold deliberately. Gold is load-bearing in
-   * this app and marks reward; the trip name is already carrying it here, and
-   * a second gold element on the same small surface spends the signal. The
-   * track is the system's own and cannot be coloured, which is the one thing
-   * about this that is unverified until it is on a screen.
+   * **A `ZStack` holding a `Capsule` behind it would give the track a visible
+   * channel, and it was written and then taken back out.** Neither component
+   * has ever rendered in this app's widget extension, the extension's JS
+   * shell ships inside the BINARY rather than over the air, and a view type
+   * the shell cannot build takes the whole layout down — a blank widget,
+   * which is far worse than a quiet bar. The rule in AGENTS.md already says
+   * to treat an unused `@expo/ui` component as build-shaped risk. Do it in a
+   * round of its own, where a blank widget is the only thing that changed and
+   * is therefore unambiguous.
    *
-   * **No count is printed beside it any more.** It used to read "1 of 7
-   * booked" above a `props.booking` saying "6 still to book" — two true
-   * statements about the same fact, costing a whole row. The bar carries the
-   * proportion and the booking line carries the number, which is the split
-   * that needs no second label.
+   * Tinted white rather than gold deliberately. Gold is load-bearing in this
+   * app and marks reward; the trip name is already carrying it here, and a
+   * second gold element on the same small surface spends the signal.
    */
   const ratio = props.total === 0 ? 0 : props.booked / props.total;
-  const progress = (
+  const bar = (
     <ProgressView
       value={ratio}
-      modifiers={[tint(white), frame({ maxWidth: 1000, height: 6 })]}
+      modifiers={[tint(white), frame({ maxWidth: 1000, height: 8 })]}
     />
   );
 
   /**
-   * **The medium widget is FOUR rows, and the row count is the fix.**
+   * **The medium widget is THREE rows, and every one of them spans the card.**
    *
-   * The previous attempt had six — name, dates, numeral, unit, a count, a bar
-   * and a booking line — inside roughly 126pt of usable height. SwiftUI
-   * resolves an overflowing stack by letting `minimumScaleFactor` shrink the
-   * text, so raising every font size produced a layout that rendered SMALLER
-   * than the one before it. "The fonts are still small" was not a
-   * disagreement about taste; it was overflow, and the type sizes in the
-   * source were never what reached the screen.
+   * The screenshot is what made this fixable. Two faults were visible in it
+   * and neither was guessable from the source:
    *
-   * So: name and dates share row one at opposite edges, the numeral and its
-   * unit share row two on a common baseline, the booking line is row three,
-   * and the bar spans row four. Four rows at roughly 21 + 74 + 19 + 10 leave
-   * the stack inside its height, which is what lets 62pt actually be 62pt.
+   * 1. **The type was being shrunk, and by a measurable amount.** The card is
+   *    338pt across and the numeral's cap height worked out at about 35pt,
+   *    which is a 49pt glyph from a 68pt font — `minimumScaleFactor`'s 0.75
+   *    floor, almost exactly. Six rows did not fit in roughly 126pt of usable
+   *    height, so every round of ENLARGING the fonts had rendered smaller
+   *    than the round before it. The sizes in the source were never the sizes
+   *    on the screen.
+   * 2. **A `Spacer` in a NESTED stack did not spread.** The name and dates
+   *    sat at opposite edges correctly, because that `HStack` is a direct
+   *    child of the outer `VStack` and inherits its full width. The booking
+   *    row was one level further in, inside a `VStack` wrapping it with the
+   *    bar — and it hugged its content, leaving the right third of the card
+   *    empty. That emptiness is what was reported four times.
    *
-   * There is exactly ONE vertical `Spacer`, above the booking line, so the
-   * numeral sits under the title and the bar is anchored to the bottom edge.
-   * A `Spacer` earns its place when it holds two REAL things apart.
+   * Hence: every row is a DIRECT child of the outer stack, so every `Spacer`
+   * has the full 338pt to divide. Row one is the name and the dates at
+   * opposite edges. Row two is the numeral, its unit on a shared baseline,
+   * and the booking line pushed to the trailing edge — which is what finally
+   * spends the width on something rather than on nothing. Row three is the
+   * bar. Three rows at roughly 22 + 77 + 8 sit inside the height with room,
+   * which is what lets 64pt actually be 64pt.
+   *
+   * The dropped row was "0 of 7 booked" sitting directly above "7 still to
+   * book": one fact stated twice, costing a row the type needed. The bar
+   * carries the proportion and the booking line carries the number.
    */
   if (wide) {
     return (
@@ -282,16 +297,18 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
             {props.dates === '' ? null : dates}
           </HStack>
         )}
-        {/* `firstTextBaseline`, so the unit sits on the numeral's baseline
-            rather than being centred against a 62pt line box, which would
-            float it halfway up the digits. */}
+        <Spacer />
+        {/* `firstTextBaseline`, so the unit and the booking line sit on the
+            numeral's baseline rather than being centred against a 64pt line
+            box, which would float them halfway up the digits. */}
         <HStack alignment="firstTextBaseline" spacing={8}>
           {headline}
           {caption}
+          <Spacer />
+          {props.booking === '' ? null : booking}
         </HStack>
         <Spacer />
-        {props.booking === '' ? null : booking}
-        {props.total === 0 ? null : progress}
+        {props.total === 0 ? null : bar}
       </VStack>
     );
   }

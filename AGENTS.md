@@ -2023,6 +2023,46 @@ was consistent with what was reported — which is exactly the condition under w
 source produces another confident wrong answer. Ask for a photograph of the widget before the
 second attempt, not the fourth.
 
+
+### What the screenshot said that four rounds of reading source could not
+
+It arrived on 2026-12-17 and answered in one look what three rewrites had guessed at. Both of the
+faults in it were invisible from the source, and one of them is a SwiftUI behaviour worth keeping.
+
+**The type really was being shrunk, and the picture gives the number.** The medium widget is 338pt
+across and rendered about 1000px wide, so at 2.96 px/pt the numeral's cap height of ~105px works
+out to roughly 35pt — a **49pt glyph from a 68pt font**, which is `minimumScaleFactor`'s 0.75 floor
+almost exactly. That is the overflow theory confirmed by measurement rather than by argument, and
+it is a cheap check to repeat: measure a glyph against the card's known width and compare it with
+the size in the source. If they disagree, the stack is overflowing and no font-size change will
+help.
+
+**A `Spacer` spreads only in a stack that has the width to spread in, which the nested one did
+not.** This is the real find. The name and the dates sat correctly at opposite edges, because that
+`HStack` is a direct child of the outer `VStack` and inherits its full width — the `ProgressView`
+underneath, with its `maxWidth`, is what gives the column that width in the first place. The
+booking row was one level deeper, inside a `VStack` wrapping it together with the bar, and it
+**hugged its content**, leaving the right third of the card empty. Four reports of "a lot of open
+space on the right" were describing one misplaced level of nesting.
+
+So: **in a widget layout, keep every row a direct child of the outer stack.** A wrapper added to
+group two rows together is not free — it re-proposes the width, and a `Spacer` inside it divides
+the content's width rather than the card's. The medium layout is three direct children now, and
+the booking line sits at the trailing edge of the numeral's own row, which is what finally spends
+the width on information instead of on nothing.
+
+**The bar renders, and the note above it that called the track "unverified" can be retired.** At 0
+of 7 booked a `ProgressView` draws only its track, which on this gradient is a faint line. That is
+honest and it is quieter than it should be. A `ZStack` holding a `Capsule` behind it would give
+the channel some contrast, and it was written and then **deliberately taken back out**: neither
+component has ever rendered in this app's extension, the extension's JS shell ships inside the
+BINARY rather than over the air, and a view type the shell cannot build takes the whole layout
+down. A blank widget is a far worse outcome than a quiet bar, and bundling that risk into the same
+round as a layout fix would make a blank widget ambiguous. It goes in a round of its own.
+
+**The screenshot also proves delivery works end to end**, which retires the last of the doubt about
+it: the card in the picture is unmistakably the layout published two hours earlier, progress bar
+and all. Over-the-air really does reach the widget, on a relaunch, exactly as the mechanism said.
 ### Free and ungated, and not in `PremiumFeature`
 
 Three reasons, in order of weight. A widget is the strongest retention surface an app has,
@@ -2095,10 +2135,13 @@ source and one more thing to explain.
 
 ### What is untested, and what cannot be tested from here
 
-- **Everything visual.** A widget needs a development build at minimum, and none of it renders in
-  Expo Go — the library says so itself. The layout typechecks, the directive transform is
-  verified, and the compiled string is confirmed present in the bundle. How it actually looks on a
-  home screen is unknown until it is on one.
+- **Everything visual, and the only cure is a screenshot.** A widget needs a development build at
+  minimum and none of it renders in Expo Go — the library says so itself — so from Windows the
+  checks available are a typecheck, the directive transform, and the compiled string's presence in
+  the bundle. **All three passed on all three layouts that were reported wrong**, which is the
+  thing to understand about them: they prove the code arrived, never that it looks right. Ask the
+  tester for a photograph of the home screen on the FIRST report, not the fourth. One picture
+  ended four rounds of this; see the section above for what it contained.
 - **`containerBackground` is iOS 17+** and the widget's own floor is 16.4, so on 16.4 to 16.7
   the gradient does not apply and white text lands on the system widget background. No fallback
   was added: the only ones available either draw an inset rectangle with a visible seam on the
