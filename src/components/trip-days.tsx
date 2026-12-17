@@ -120,7 +120,8 @@ const dayAreas = <T extends { kind: string }>(areas: T[]) =>
 export function TripDays({ trip }: { trip: Trip }) {
   const theme = useTheme();
   const router = useRouter();
-  const { days, plansFor, setDay, setPlanDay, setReservationTime, addPlan } = useTrips();
+  const { days, plansFor, setDay, setPlanDay, setReservationTime, addPlan, toggleBooked } =
+    useTrips();
   const { data: areas } = useAreas();
   const { data: venues } = useVenues();
   const { data: resorts } = useResorts();
@@ -419,14 +420,47 @@ export function TripDays({ trip }: { trip: Trip }) {
                         </ThemedText>
                       </View>
                     ) : null}
-                    {p.booked ? (
+                    {/* The same tappable pill the unplaced pool rows carry,
+                        and it has to be here rather than only there.
+                        `toggleBooked` was reachable on a plan ONLY while it
+                        sat in the pool: placing a meal on a day moved it out
+                        of that list and took the control with it, leaving a
+                        static word that appeared once something was already
+                        booked and no way to get it into that state. The day
+                        card is also precisely where somebody looks, because
+                        it is where they just put the reservation time.
+
+                        A free user had no route at all — `/booking` carries
+                        the same pill and opens the paywall instead, which is
+                        fine as long as a free one exists somewhere, and for
+                        a trip with every meal placed on a day there was
+                        none. Ticking a reservation as made is data entry,
+                        which this codebase never paywalls. */}
+                    <Pressable
+                      onPress={() => void toggleBooked(p.id, !p.booked)}
+                      accessibilityRole="button"
+                      accessibilityState={{ checked: !!p.booked }}
+                      accessibilityLabel={`${nameOf(p.venue_id)}, ${
+                        p.booked ? 'booked' : 'not booked yet'
+                      }`}
+                      hitSlop={6}
+                      style={[
+                        styles.bookedPill,
+                        p.booked
+                          ? { backgroundColor: theme.gold, borderColor: theme.gold }
+                          : { borderColor: theme.border },
+                      ]}
+                    >
                       <ThemedText
                         type="small"
-                        style={[styles.booked, { color: theme.gold }]}
+                        style={{
+                          color: p.booked ? theme.onGold : theme.textFaint,
+                          fontSize: 11,
+                        }}
                       >
-                        Booked
+                        {p.booked ? 'Booked' : 'Book'}
                       </ThemedText>
-                    ) : null}
+                    </Pressable>
                     {/* Takes the meal off the DAY, not off the trip — it goes
                         back to the pool below, where removing it entirely is
                         the ✕. One destructive action per scope, and the
@@ -807,7 +841,14 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
   },
   mealMain: { flex: 1 },
-  booked: { fontSize: 11 },
+  /** Identical to the pool row's pill on the trip screen, deliberately: the
+   *  same control doing the same thing must not look like two controls. */
+  bookedPill: {
+    paddingHorizontal: Spacing.two,
+    paddingVertical: 3,
+    borderRadius: Radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   /** The same 9pt gold chip the dining list and the detail screen use, so a
    *  character meal is marked one way wherever it appears. */
   pill: {

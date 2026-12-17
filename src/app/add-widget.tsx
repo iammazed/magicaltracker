@@ -212,7 +212,7 @@ const styles = StyleSheet.create({
   tileInner: { flex: 1, padding: Spacing.three },
   tileSpacer: { flex: 1 },
   tileName: { fontSize: 12, lineHeight: 16, fontWeight: '600', color: '#E5B45F' },
-  tileHeadline: { fontSize: 42, lineHeight: 48, fontWeight: '700', color: '#FFFFFF' },
+  tileHeadline: { fontSize: 46, lineHeight: 52, fontWeight: '700', color: '#FFFFFF' },
   tileHeadlineWords: { fontSize: 22, lineHeight: 28 },
   tileCaption: { fontSize: 12, lineHeight: 16, fontWeight: '500', color: '#FFFFFF', opacity: 0.75 },
   tileFoot: { fontSize: 11, lineHeight: 15, fontWeight: '500', color: '#FFFFFF', opacity: 0.85 },
