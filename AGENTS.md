@@ -1164,6 +1164,65 @@ thing that eventually justifies the subscription.
 into a full itinerary app — ride plans, reservation times, transport, travel party. One choice
 and one note, until somebody actually uses it.
 
+### Deleting a trip crashed, and the comment next to the bug said it could not
+
+Reported from testing on 2026-12-18: deleting a trip threw a full stack trace. **Two separate
+faults in one tap**, and the first is the kind this file exists to stop happening twice.
+
+**`trip/[id].tsx` ran ten hooks with a trip and eight without one.** Two `useState` calls — the
+rename sheet's `renaming` and `draft` — sat BELOW the `if (!trip)` guard. Deleting a trip is
+precisely the transition that flips that guard under a screen that is still mounted:
+`deleteTrip` refreshes the store, the store drops the row, the component re-renders, the guard
+is now true, and React throws **"Rendered more hooks than during the previous render"** before
+`router.back()` gets a turn. The delete itself worked — the rows were gone — which is why it
+read as a crash *after* a successful action rather than as a failed one.
+
+**The comment on `spend`, eighty lines below, describes this exact fault and claims the layout
+avoids it:** "everything above the early return for a missing trip is a hook and everything below
+it is not". That was true of every line except the two that were already breaking it. A prose
+assertion about a file's structure is not a check, and this one was false the day it was written.
+The rule is worth stating positively — **nothing below that early return may be a hook** — rather
+than as a caution against adding one, because the violation was already in place.
+
+The cheap scan, which is worth running after any guard is added to a screen, and which found this
+file and no other:
+
+    for f in $(find src/app -name '*.tsx'); do n=$(awk '/^  if \(![a-z]/{print NR; exit}' "$f");
+      [ -n "$n" ] && awk -v n="$n" 'NR>n && /use(State|Memo|Effect|Callback|Ref)\(/{c++}
+      END{if (c) print FILENAME": "c" hooks below the guard"}' "$f"; done
+
+**And `deleteTrip` left every `trip_days` row behind.** It deleted `trip_plans` and `trips` and
+nothing else, so the day rows for a deleted trip stayed in the table forever — invisible, because
+every reader scopes by `trip_id` and no trip has that id any more. **Local SQLite declares no
+foreign keys at all and sets no `PRAGMA foreign_keys`, so a child row is orphaned silently rather
+than refused.** That is the trap worth keeping: the schema that WOULD have caught this is the
+server's, which the app never talks to directly. **Any table added that references `trips` has to
+be added to `deleteTrip` by hand**, and nothing will tell you that you forgot.
+
+Checked against real SQLite with `node:sqlite` rather than by reading the statements — ten cases,
+including one that runs the OLD pair of deletes and asserts the orphan reproduces, so the test is
+known to be able to fail. The useful half is static and does not mirror the implementation: it
+parses `local-db.ts` for every table whose DDL carries a `trip_id` and asserts `deleteTrip`
+clears each one, so a new child table fails it. Not committed, and no `check:` script added — the
+standing rule is that `package.json` scripts only grow when a build is already going out, and
+this is a JS-only fix.
+
+**The screen now navigates BEFORE it deletes.** Hoisting the hooks makes the re-render survivable,
+but it still happens, and what it renders is "Trip not found" — so the last thing you would see of
+a trip you just deleted is an error-ish message about it. Leaving first means the guard is never
+rendered at all. The id is already captured, the store is a provider at the root rather than state
+on the screen, so the delete does not need the screen to outlive it. The promise is caught rather
+than left floating: having navigated away there is nothing to show a failure on, and a trip that
+is still there while the user believes it is gone is the one outcome worth a second alert.
+
+**What is NOT fixed here, and is the bigger of the two.** Sync has no delete propagation of any
+kind — no tombstones, no `deleted_at`, and `pull()` is insert-only with `INSERT OR IGNORE`. So
+for a SIGNED-IN user, deleting a trip removes it locally, leaves it on the server, and **the next
+pull puts it back**, with its days and its plans. Nobody has hit it because accounts are optional
+and the testers are guests. It needs a tombstone table, a column on the server, a branch in
+`pull()` and the seven-places treatment that `challenge_marks` documents above — a build's worth
+of work, not a line, and it is the next thing to do in this area.
+
 **`activeTrip` is ONE trip, so something else has to list the rest.** It returns the current
 trip, else the earliest upcoming — and for a while nothing in the app listed trips at all, so
 planning a second one that started later than the first appeared to do nothing. The home screen's

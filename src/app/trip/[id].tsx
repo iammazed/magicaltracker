@@ -46,6 +46,27 @@ export default function TripScreen() {
   const trip = trips.find((t) => t.id === id) ?? null;
   const venueById = useMemo(() => new Map(venues.map((v) => [v.id, v])), [venues]);
 
+  /**
+   * Above the guard, and this is the whole of the delete crash.
+   *
+   * These two sat below `if (!trip)` — so the screen ran ten hooks while
+   * the trip existed and eight once it did not, and deleting a trip is
+   * exactly the transition that flips the guard under a mounted screen.
+   * `deleteTrip` refreshes the store, the store drops the row, this
+   * component re-renders with the guard now true, and React throws
+   * "Rendered more hooks than during the previous render" before
+   * `router.back()` ever gets a turn. A full stack trace on a tap that
+   * otherwise worked: the rows really were deleted.
+   *
+   * The comment on `spend` below names this fault and credits the layout
+   * for avoiding it, which was true of everything except the two lines
+   * that were already breaking it. **Nothing below that early return may
+   * be a hook** — the rule is worth stating positively rather than as a
+   * caution against adding one, because the violation was already there.
+   */
+  const [renaming, setRenaming] = useState(false);
+  const [draft, setDraft] = useState('');
+
   if (!trip) {
     return (
       <ThemedView style={styles.center}>
@@ -98,18 +119,31 @@ export default function TripScreen() {
     trip.resort_id ? resorts.find((r) => r.id === trip.resort_id) : undefined,
   );
 
-  const [renaming, setRenaming] = useState(false);
-  const [draft, setDraft] = useState('');
-
   const confirmDelete = () =>
     Alert.alert('Delete this trip?', 'The dining list goes with it. Logged visits are kept.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
         style: 'destructive',
-        onPress: async () => {
-          await deleteTrip(trip.id);
+        /* Back FIRST, then delete. The hoisted hooks above make the
+           re-render survivable, but it still happens: `deleteTrip`
+           refreshes the store, this screen renders "Trip not found",
+           and only then does the navigation animation start — so the
+           last thing you see of a trip you deleted is an error-ish
+           message about it. Leaving first means the guard is never
+           rendered. `id` is already captured, so the delete does not
+           need the screen to still be mounted, and the store is a
+           provider at the root rather than state here. */
+        onPress: () => {
           router.back();
+          /* Caught, because having navigated away there is nothing left to
+             show a failure on — and a trip that is still there while the
+             user believes it is gone is the one outcome worth a second
+             alert. A bare floating promise would make it an unhandled
+             rejection instead, which reaches nobody. */
+          deleteTrip(trip.id).catch(() =>
+            Alert.alert('Could not delete that trip', 'It is still in your list. Try again.'),
+          );
         },
       },
     ]);

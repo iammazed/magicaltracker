@@ -129,9 +129,27 @@ function useTripsStore() {
     [db, refresh],
   );
 
+  /**
+   * Delete a trip and everything hanging off it.
+   *
+   * **`trip_days` was missing, and nothing locally would ever have said
+   * so.** Local SQLite declares no foreign keys at all and sets no
+   * `PRAGMA foreign_keys`, so a child row is orphaned silently rather
+   * than refused — the day rows for a deleted trip simply stayed in the
+   * table forever, invisible because every reader scopes by `trip_id`.
+   * The server side DOES constrain it, which is the trap: the schema
+   * that would have caught this is the one the app never talks to
+   * directly. Any table added that references `trips` has to be added
+   * here by hand.
+   *
+   * Children before the parent, matching `push()`'s order, so a failure
+   * part-way through leaves orphans rather than a trip whose days are
+   * gone — and orphans are what the next delete would clear anyway.
+   */
   const deleteTrip = useCallback(
     async (id: string) => {
       await db.runAsync('DELETE FROM trip_plans WHERE trip_id = ?', id);
+      await db.runAsync('DELETE FROM trip_days WHERE trip_id = ?', id);
       await db.runAsync('DELETE FROM trips WHERE id = ?', id);
       await refresh();
     },
