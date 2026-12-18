@@ -1856,7 +1856,22 @@ It also means the gradient's four stops are **copied** into the widget file as l
 the share card's and the splash overlay's sanctioned exception — the sky gradient is dark in both
 schemes, so a theme token would invert and leave white text on near-white — but it carries the
 same standing obligation: **if `SkyGradient` moves in `theme.ts`, that file has to move with
-it, and nothing checks it.** The face is the system one, because `BrandFontsProvider` loads
+it, and nothing checks it.**
+
+**Three colours are copied, not one**, and the newest is the teal on the date line: `#2FB5AF`,
+which is dark-mode `brandTeal` and `accentText` (they are the same value in that scheme). The
+same obligation covers it. The DARK value is correct unconditionally here rather than by
+coincidence — this surface is the sky gradient in both schemes, so light mode's `#0A6E6B` would
+be a near-black smudge on it. **Copy the dark value of any token this file ever needs, and say in
+a comment that you did.**
+
+It is drawn at full opacity and that is load-bearing. The white it replaced was faded to 60%,
+which is how a neutral stays subordinate; fading a saturated colour the same way takes it to about
+2:1 and leaves a muddy smear instead of a brand colour. On the gradient's upper middle (~`#2B4063`)
+the teal lands at **4.1:1** — under the 4.5:1 a paragraph needs and comfortably over the 3:1 that
+text at this size is held to, which is the right trade for a date being glanced at. **A colour on
+this gradient has to be measured against the stop it actually sits over**, not against the darkest
+one, which is the same rule `goldText` learned on area washes. The face is the system one, because `BrandFontsProvider` loads
 Pacifico and Berkshire Swash at runtime and they therefore do not exist in the extension at all.
 
 ### A timeline, not a snapshot, and that is the whole value

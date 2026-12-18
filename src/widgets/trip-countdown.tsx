@@ -77,6 +77,22 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
   const sky = ['#1A596E', '#2B4063', '#342758', '#23133A'];
   const white = '#FFFFFF';
   const gold = '#E5B45F';
+  /**
+   * Dark-mode `brandTeal` / `accentText`, copied here for the same reason the
+   * gradient stops are: the widget cannot read `theme.ts`. The DARK value is
+   * the right one unconditionally, because this surface is the sky gradient
+   * and is dark in both schemes — the light-mode teal (#0A6E6B) would be a
+   * near-black smudge on it.
+   *
+   * It lands on the gradient's upper middle, around #2B4063, at **4.1:1**.
+   * That is under the 4.5:1 a paragraph needs and well over the 3:1 that text
+   * this size is held to, which is the right trade for a date: it is a label
+   * being glanced at, and the hue is doing as much of the work as the
+   * luminance. It is drawn at FULL opacity for that reason — the white it
+   * replaces was faded to 60%, and fading a saturated colour the same way
+   * would have taken it to roughly 2:1 and made the change pointless.
+   */
+  const teal = '#2FB5AF';
 
   // Diagonal, matching SkyCard rather than the splash — this is a card on a
   // home screen, not a full-bleed launch image.
@@ -137,7 +153,7 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
   // An empty state's headline is words, not a numeral, so it cannot take the
   // numeral's size. 54pt would wrap "No trip yet" onto three lines.
   const empty = props.phase === 'empty';
-  const headlineSize = empty ? (wide ? 26 : 22) : wide ? 64 : 54;
+  const headlineSize = empty ? (wide ? 28 : 22) : wide ? 64 : 56;
 
   /**
    * `monospacedDigit` so the number does not twitch sideways as it counts
@@ -165,7 +181,7 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
   const caption = (
     <Text
       modifiers={[
-        font({ size: wide ? 20 : 14, weight: 'medium' }),
+        font({ size: wide ? 23 : 17, weight: 'medium' }),
         foregroundStyle(white),
         opacity(0.75),
         lineLimit(1),
@@ -181,7 +197,7 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
   const name = (
     <Text
       modifiers={[
-        font({ size: wide ? 18 : 14, weight: 'semibold' }),
+        font({ size: wide ? 21 : 15, weight: 'semibold' }),
         foregroundStyle(gold),
         lineLimit(1),
         minimumScaleFactor(0.85),
@@ -196,9 +212,8 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
   const dates = (
     <Text
       modifiers={[
-        font({ size: wide ? 15 : 12, weight: 'regular' }),
-        foregroundStyle(white),
-        opacity(0.6),
+        font({ size: wide ? 18 : 13, weight: 'medium' }),
+        foregroundStyle(teal),
         lineLimit(1),
         minimumScaleFactor(0.85),
         textAlign,
@@ -212,7 +227,7 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
   const booking = (
     <Text
       modifiers={[
-        font({ size: wide ? 16 : 12, weight: 'medium' }),
+        font({ size: wide ? 21 : 14, weight: 'medium' }),
         foregroundStyle(white),
         opacity(0.85),
         lineLimit(1),
@@ -251,7 +266,7 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
   const bar = (
     <ProgressView
       value={ratio}
-      modifiers={[tint(white), frame({ maxWidth: 1000, height: 8 })]}
+      modifiers={[tint(white), frame({ maxWidth: 1000, height: 10 })]}
     />
   );
 
