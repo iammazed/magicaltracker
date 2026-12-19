@@ -1,7 +1,7 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-import type { ChallengeMark } from '@/lib/local-db';
+import { recordDeletion, type ChallengeMark } from '@/lib/local-db';
 
 /**
  * The quest steps someone ticked by hand.
@@ -124,14 +124,22 @@ export function ChallengeMarksProvider({ children }: { children: React.ReactNode
 
   const toggle = useCallback(
     async (challengeId: string, stepId: string) => {
-      const existing = await db.getFirstAsync<{ id: string }>(
-        'SELECT id FROM challenge_marks WHERE challenge_id = ? AND step_id = ?',
+      const existing = await db.getFirstAsync<{ id: string; synced_at: string | null }>(
+        'SELECT id, synced_at FROM challenge_marks WHERE challenge_id = ? AND step_id = ?',
         challengeId,
         stepId,
       );
 
       if (existing) {
-        await db.runAsync('DELETE FROM challenge_marks WHERE id = ?', existing.id);
+        /* Un-ticking is a DELETE, so it needs a tombstone like any other.
+           Without one this was the most confusing instance of the whole
+           bug: a step you un-ticked came back TICKED on the next
+           foreground, which reads as the app disagreeing with you about
+           what you have done rather than as a sync fault. */
+        await db.withTransactionAsync(async () => {
+          await db.runAsync('DELETE FROM challenge_marks WHERE id = ?', existing.id);
+          await recordDeletion(db, 'challenge_marks', existing.id, existing.synced_at != null);
+        });
         await refresh();
         return false;
       }

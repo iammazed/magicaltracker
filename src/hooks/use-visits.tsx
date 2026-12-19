@@ -9,7 +9,7 @@ import {
   useState,
 } from 'react';
 
-import { todayISO, type Stay, type Visit } from '@/lib/local-db';
+import { recordDeletion, todayISO, type Stay, type Visit } from '@/lib/local-db';
 import { pruneOrphanPhotos } from '@/lib/photos';
 
 /**
@@ -240,7 +240,14 @@ export function VisitsProvider({ children }: { children: React.ReactNode }) {
 
   const deleteVisit = useCallback(
     async (id: string) => {
-      await db.runAsync('DELETE FROM visits WHERE id = ?', id);
+      const row = await db.getFirstAsync<{ synced_at: string | null }>(
+        'SELECT synced_at FROM visits WHERE id = ?',
+        id,
+      );
+      await db.withTransactionAsync(async () => {
+        await db.runAsync('DELETE FROM visits WHERE id = ?', id);
+        await recordDeletion(db, 'visits', id, row?.synced_at != null);
+      });
       await refresh();
     },
     [db, refresh],
@@ -309,7 +316,14 @@ export function VisitsProvider({ children }: { children: React.ReactNode }) {
 
   const deleteStay = useCallback(
     async (id: string) => {
-      await db.runAsync('DELETE FROM stays WHERE id = ?', id);
+      const row = await db.getFirstAsync<{ synced_at: string | null }>(
+        'SELECT synced_at FROM stays WHERE id = ?',
+        id,
+      );
+      await db.withTransactionAsync(async () => {
+        await db.runAsync('DELETE FROM stays WHERE id = ?', id);
+        await recordDeletion(db, 'stays', id, row?.synced_at != null);
+      });
       await refresh();
     },
     [db, refresh],

@@ -1,4 +1,4 @@
-import { HStack, ProgressView, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import { Circle, HStack, ProgressView, Spacer, Text, VStack, ZStack } from '@expo/ui/swift-ui';
 import {
   containerBackground,
   font,
@@ -8,6 +8,7 @@ import {
   minimumScaleFactor,
   monospacedDigit,
   multilineTextAlignment,
+  offset,
   opacity,
   tint,
 } from '@expo/ui/swift-ui/modifiers';
@@ -107,6 +108,61 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
   );
 
   const wide = environment.widgetFamily !== 'systemSmall';
+
+  /**
+   * The same night sky the share card and every `SkyCard` carry.
+   *
+   * **A fourth copied constant, under the standing obligation.** `STARS` in
+   * `sky-card.tsx` is the original and this cannot import it, for the same
+   * reason the gradient stops and the teal are copied: nothing declared
+   * outside this function exists inside it. If the field moves there, it
+   * has to move here, and nothing checks that.
+   *
+   * **Positions are percentages there and offsets from the CENTRE here**,
+   * because a `ZStack` centres its children and SwiftUI has no percentage
+   * unit — so `8%` of the width becomes `(0.08 - 0.5) * width`, a negative
+   * number meaning "left of centre". The width is per family and the height
+   * is not: both widgets are about 158pt tall and only the medium one is
+   * wide, so a single vertical span serves both and the field stretches
+   * horizontally rather than being cropped.
+   *
+   * Slightly larger and brighter than the card's, deliberately. The card is
+   * looked at; a widget is glanced at from arm's length on a busy home
+   * screen, and 1.5pt at 0.3 opacity does not survive that.
+   *
+   * `offset` reserves the view's original centred space rather than moving
+   * it out of the layout, which is harmless for decoration sitting behind
+   * everything and is why these are siblings of the content rather than
+   * wrapped in a stack of their own — a NESTED stack is what emptied the
+   * right third of this card for four rounds, and one is not needed here.
+   */
+  const spanX = wide ? 320 : 148;
+  const spanY = 148;
+  const starfield = [
+    [8, 18, 2.5, 0.55],
+    [22, 62, 2, 0.4],
+    [35, 12, 3, 0.65],
+    [48, 44, 2, 0.35],
+    [61, 22, 2.5, 0.5],
+    [74, 68, 2, 0.45],
+    [83, 30, 3, 0.6],
+    [92, 55, 2, 0.35],
+    [15, 82, 2, 0.4],
+    [68, 86, 2.5, 0.45],
+  ].map((st, i) => (
+    <Circle
+      key={i}
+      modifiers={[
+        frame({ width: st[2], height: st[2] }),
+        /* A Shape takes its fill from `foregroundStyle`; there is no `color`
+           prop on it. White at a low opacity rather than a dimmed white
+           literal, so the dots sit on the gradient the way the card's do. */
+        foregroundStyle('#ffffff'),
+        opacity(st[3]),
+        offset({ x: (st[0] / 100 - 0.5) * spanX, y: (st[1] / 100 - 0.5) * spanY }),
+      ]}
+    />
+  ));
 
   /**
    * **The small widget is CENTRED and the medium one is leading**, and that
@@ -304,27 +360,37 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
    */
   if (wide) {
     return (
-      <VStack modifiers={[ground]} alignment="leading" spacing={2}>
-        {props.trip === '' ? null : (
-          <HStack spacing={8}>
-            {name}
-            <Spacer />
-            {props.dates === '' ? null : dates}
-          </HStack>
-        )}
-        <Spacer />
-        {/* `firstTextBaseline`, so the unit and the booking line sit on the
-            numeral's baseline rather than being centred against a 64pt line
-            box, which would float them halfway up the digits. */}
-        <HStack alignment="firstTextBaseline" spacing={8}>
-          {headline}
-          {caption}
+      /* The gradient moves from the column to the ZStack, because the
+         container background belongs to whatever is now the root view.
+         An explicit `frame` on it for the reason the bar has one: a ZStack
+         sizes to its largest child, and its largest child here is a
+         2.5pt circle unless the column is told to fill. 1000 rather than
+         Infinity — `.frame(maxWidth:)` clamps to the offered size, and a
+         finite number cannot be lost crossing into Swift. */
+      <ZStack modifiers={[ground, frame({ maxWidth: 1000, maxHeight: 1000 })]}>
+        {starfield}
+        <VStack alignment="leading" spacing={2}>
+          {props.trip === '' ? null : (
+            <HStack spacing={8}>
+              {name}
+              <Spacer />
+              {props.dates === '' ? null : dates}
+            </HStack>
+          )}
           <Spacer />
-          {props.booking === '' ? null : booking}
-        </HStack>
-        <Spacer />
-        {props.total === 0 ? null : bar}
-      </VStack>
+          {/* `firstTextBaseline`, so the unit and the booking line sit on the
+              numeral's baseline rather than being centred against a 64pt line
+              box, which would float them halfway up the digits. */}
+          <HStack alignment="firstTextBaseline" spacing={8}>
+            {headline}
+            {caption}
+            <Spacer />
+            {props.booking === '' ? null : booking}
+          </HStack>
+          <Spacer />
+          {props.total === 0 ? null : bar}
+        </VStack>
+      </ZStack>
     );
   }
 
@@ -340,14 +406,17 @@ const TripCountdown = (props: CountdownProps, environment: WidgetEnvironment) =>
    * fix.
    */
   return (
-    <VStack modifiers={[ground]} alignment="center" spacing={0}>
-      {props.trip === '' ? null : name}
-      <Spacer />
-      {headline}
-      {caption}
-      <Spacer />
-      {props.booking === '' ? (props.dates === '' ? null : dates) : booking}
-    </VStack>
+    <ZStack modifiers={[ground, frame({ maxWidth: 1000, maxHeight: 1000 })]}>
+      {starfield}
+      <VStack alignment="center" spacing={0}>
+        {props.trip === '' ? null : name}
+        <Spacer />
+        {headline}
+        {caption}
+        <Spacer />
+        {props.booking === '' ? (props.dates === '' ? null : dates) : booking}
+      </VStack>
+    </ZStack>
   );
 };
 

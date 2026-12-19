@@ -1215,13 +1215,82 @@ on the screen, so the delete does not need the screen to outlive it. The promise
 than left floating: having navigated away there is nothing to show a failure on, and a trip that
 is still there while the user believes it is gone is the one outcome worth a second alert.
 
-**What is NOT fixed here, and is the bigger of the two.** Sync has no delete propagation of any
-kind — no tombstones, no `deleted_at`, and `pull()` is insert-only with `INSERT OR IGNORE`. So
-for a SIGNED-IN user, deleting a trip removes it locally, leaves it on the server, and **the next
-pull puts it back**, with its days and its plans. Nobody has hit it because accounts are optional
-and the testers are guests. It needs a tombstone table, a column on the server, a branch in
-`pull()` and the seven-places treatment that `challenge_marks` documents above — a build's worth
-of work, not a line, and it is the next thing to do in this area.
+### Every delete in the app undid itself, and tombstones are the fix
+
+Built 2026-12-19, before open beta, because open beta is when signed-in users stop being
+hypothetical. **`pull()` is a FULL table fetch** — `.select(columns).eq('user_id', userId)`, no
+cursor and no watermark — compared against the local ids, inserting anything missing. A deleted
+row is by definition exactly that. Sync runs on every foreground and `SYNC_ENABLED` is `true`,
+so for a signed-in user every delete reversed itself within seconds:
+
+| Delete | Came back |
+|---|---|
+| a trip | yes, with its days and plans |
+| a restaurant off a trip (`removePlan`) | yes |
+| a logged visit | yes |
+| a stay | yes |
+| an un-ticked quest step | yes, re-ticked |
+
+All six synced tables have a delete path and all six resurrected. **And `insertPulled` stamps
+`synced_at` on the way in**, so the resurrected row looked healthy and was never pushed again —
+it simply sat there, and deleting it again repeated the whole cycle. The un-tick is the cruellest
+of the five: a step you un-ticked came back TICKED, which reads as the app disagreeing with you
+about what you have done rather than as a sync fault.
+
+**Guests were unaffected, which is exactly why a whole round of testing missed it.** `pull()`
+needs a `userId`. Every tester is a guest, so for them a delete really did stick — the trip-delete
+crash above was reported from the same tap and this was invisible underneath it. **A bug that
+only touches signed-in users is a bug nobody in this project's testing pool can find.**
+
+`deletions` (local schema 14) holds `table_name` + `row_id`, written by every delete path **in
+the same transaction as the DELETE** — a tombstone written after a commit that then fails is a
+delete the server hears about and the device still shows. `pushDeletions` sends one `in` per
+table and runs **before any upsert and before `pull()`**, which is the whole fix; and because
+`sync()` awaits `push()` before `pull()` inside one `try`, a delete that FAILS to reach the
+server aborts the cycle rather than being followed by the pull that would undo it.
+
+Four decisions worth keeping:
+
+- **Nothing is recorded for a row the server never saw.** An unsynced row cannot exist remotely
+  — push order makes that true even for children, since a `trip_plans` row cannot reach the
+  server ahead of its trip without failing a foreign key — so a tombstone for one would be a
+  no-op DELETE retried on every sync. It also keeps the table empty for guests, who are every
+  user today. **Read the row before deleting it**, because afterwards there is nothing to read.
+- **A tombstone is removed once delivered, not marked.** Everywhere else here `synced_at` is
+  stamped after the server confirms, because the row is still the app's data. A tombstone has no
+  reader once delivered, and keeping it grows a table forever. The crash safety is identical: an
+  interruption re-sends it, and deleting an already-deleted row is a no-op.
+- **One tombstone per trip, because Postgres cascades.** `trip_plans` and `trip_days` both
+  declare `ON DELETE cascade` against `trips` server-side. Local SQLite is the exact opposite
+  and declares no foreign keys at all, which is why `deleteTrip` still runs three statements by
+  hand and only one of them earns a tombstone.
+- **A pending delete is pending work.** `pendingCount` counts tombstones, or the backup card
+  says everything is uploaded while a delete waits — and then the row it names reappears, which
+  is the worst possible moment to have claimed to be in sync.
+
+**It needed no build and no server migration, which is worth checking before assuming the
+opposite.** Every RLS policy is `FOR ALL`, so a user could already delete their own rows; the
+cascades were already there; and a local table is a `SCHEMA_VERSION` bump, which is pure JS and
+ships over the air. The fingerprint did not move.
+
+**`trip_days` was missing from `pendingCount` AND from the foreign-device probe** — found while
+adding `deletions` to both, and it is precisely the fault the `challenge_marks` note predicts:
+"miss the last two and the backup card lies in both directions". A device that had only ever
+synced day rows read as a fresh guest, so another account's rows would survive a sign-in instead
+of being wiped. **When a note in this file names a trap, check the tables added since it was
+written rather than trusting that it was heeded.**
+
+Checked with 31 cases against real SQLite — a device and a server, each an in-memory database
+with the server's cascade switched on — including one that runs WITHOUT a tombstone and asserts
+the resurrection reproduces, so the suite is known to be able to fail. Not committed, and no
+`check:` script added: this is a JS-only fix and `package.json` scripts only grow when a build is
+already going out.
+
+**What is still not fixed, deliberately: a SECOND device never learns of the delete.** Pull is
+insert-only and has no way to remove anything, so a device already holding the row keeps it, and
+pushes nothing because its copy is already stamped synced. Fixing that needs server-side
+tombstones other devices read, which is the same call this file already makes about two-way
+reconciliation: worth the complexity only once a second device can actually write.
 
 **`activeTrip` is ONE trip, so something else has to list the rest.** It returns the current
 trip, else the earliest upcoming — and for a while nothing in the app listed trips at all, so
@@ -1601,6 +1670,50 @@ message where a tall image scrolls fine. Everything else about capture — on-sc
 
 **Meals within a day sort alphabetically**, because `trip_plans` has no time column. Breakfast-to-
 dinner order would be better and is not available; alphabetical is at least stable.
+
+### The poster printed the date twice, in both outputs
+
+Reported 2026-12-19: the card showed `Nov-Dec 2026` large with `Nov 27 - Dec 4, 2026` beneath it.
+**A trip is BORN named after its dates** — `suggestedTripName` derives it and `renameTrip` falls
+back to it — so any trip nobody has renamed carries a name that says strictly less than the date
+line directly under it. It read as the sender not knowing their own trip.
+
+`nameIsDerived` is resolved in `buildItinerary`, not in either formatter, **and the text output
+had the identical fault** (`[it.name, it.dates]`) — which is the single `Itinerary` earning its
+keep exactly as this file predicted it would: a rule about what to print is the kind that gets
+fixed in the poster and forgotten in the text, and the text is the half nobody looks at, being
+the one that goes in the group chat.
+
+**The precise range takes the big slot and the small gold line goes**, rather than simply dropping
+the name — the hero position is where the eye lands, so leaving it to a vaguer version of the same
+fact was the worse of the two. A named trip is untouched and keeps both lines, which is the shape
+the block was designed for.
+
+The comparison folds dashes and the whitespace around them, so `Nov-Dec 2026`, `Nov - Dec 2026`
+and the derived `Nov – Dec 2026` are one string. **The asymmetry is the reason to be tolerant:**
+failing to match means the duplicated date comes back, which is the reported bug, while matching
+too eagerly means a trip deliberately named after its dates shows them once instead of twice,
+which is not a bug at all. `suggestedTripName` has only ever emitted an en dash — checked through
+the file's history rather than assumed — so this guards against a future spelling and a
+hand-typed one, not a past release.
+
+### The wordmark cannot be a link, because the poster is a photograph
+
+Asked the same day: can tapping the logo open the site. **No, and nothing can.** The card is
+captured with `captureRef` and shared as an IMAGE, so Instagram, Messages and Facebook receive
+pixels — there is no element left to hang a `Linking.openURL` on and no anchor a viewer could
+tap. This is worth stating plainly rather than approximated, because the request is reasonable
+and the answer is a property of the medium.
+
+What an image CAN do is print the address, so the poster now carries `SITE_DOMAIN` under the
+footer in gold — readable, memorable and typable, which is how a poster has always worked. From
+the constant and not spelled out, so the app keeps one place that knows the domain. The TEXT
+share, which every client autolinks, has carried it since it shipped; **the poster was the half
+with no way back, and it is the better acquisition surface of the two.** Bare, with no scheme,
+matching `itineraryText`'s sign-off.
+
+A QR code was the other option and was not taken: it is visual clutter on a card whose job is to
+look like a trip, it cannot be read from a story at phone size, and it would need a dependency.
 
 ### `datesBetween` lives in `calendar.ts`, not `use-trips`
 
@@ -2030,6 +2143,24 @@ built out of backgrounds and frames. **Grep the index, do not list the directory
 behind the bar is the system's own and still cannot be coloured, which is the one part of this
 left unverified until it is on a screen.
 
+**Grep for `export declare const` as well as `export declare function`, and this cost a wrong
+answer twice.** A note here previously stated that this version has no plain `background`
+modifier and only the deprecated `backgroundOverlay` — used to justify leaving the progress
+bar's track alone. **It was wrong.** `background(style, shape?)` is real, lives in its own
+`modifiers/background.d.ts`, and is re-exported from the index; the earlier grep searched for
+`export declare function` across the index and found only the deprecation comment that *mentions*
+it. Most modifiers are arrow consts, not functions. `offset({x, y})` and `opacity(v)` were
+missed the same way, and both turned out to exist when the star field needed them. There is also
+a `Background` COMPONENT for drawing an arbitrary view behind another, which is what the
+docstring points at for anything a shape style cannot express. So the bar's track is now a
+one-modifier change whenever it is wanted — it is still deliberately unshipped, but no longer
+for want of an API.
+
+**This is the third instance of the same mistake** — `tint`, then `background`, now `offset` —
+and all three were "the library cannot do this" conclusions reached by searching for the wrong
+shape. The reliable check is to grep the index for the bare NAME followed by `(` or `:` and read
+what comes back, rather than for a declaration keyword.
+
 **`fill` has to be applied per layout, not once per element.** `frame({ maxWidth: 1000 })` on the
 trip name is right in the small widget and wrong in the medium one, where the name shares a row
 with the dates and a full-width line shoves its neighbour off the edge. `solo` spreads it only
@@ -2137,6 +2268,41 @@ round as a layout fix would make a blank widget ambiguous. It goes in a round of
 **The screenshot also proves delivery works end to end**, which retires the last of the doubt about
 it: the card in the picture is unmistakably the layout published two hours earlier, progress bar
 and all. Over-the-air really does reach the widget, on a relaunch, exactly as the mechanism said.
+### The night sky, and the first new view types the extension has ever drawn
+
+Asked for on 2026-12-19. The widget was the only sky surface in the app with no stars — the
+share card, the itinerary poster and every `SkyCard` have carried them since they shipped.
+
+**It needed `ZStack` and `Circle`, and neither had ever rendered in this extension.** That is
+the same risk that kept the progress bar's track unshipped: the extension's JS shell is compiled
+into the BINARY, so a view type the shell cannot build takes the whole layout down and leaves a
+blank widget. Both are exported from `@expo/ui/swift-ui`'s index — `Circle` via
+`export * from './Shapes'` — and the installed version is the one build 12's shell was compiled
+from, so it should hold. **It cannot be verified from Windows**, which is why this shipped as a
+round of its own: bundled with anything else, a blank widget would be ambiguous.
+
+**Percentages became offsets from the CENTRE**, because a `ZStack` centres its children and
+SwiftUI has no percentage unit. `8%` of the width is `(0.08 - 0.5) * span`, a negative number
+meaning "left of centre". The horizontal span is per family and the vertical one is not: both
+widgets are about 158pt tall and only the medium is wide, so one vertical number serves both and
+the field stretches sideways rather than being cropped.
+
+**The stars are siblings of the content, not a layer wrapped in a stack of their own.** `offset`
+reserves the view's original centred space rather than removing it from the layout, which is
+harmless for decoration sitting behind everything — and a nested stack is what emptied the right
+third of this card for four rounds, so one is not introduced where it buys nothing.
+
+**The gradient moved from the column to the `ZStack`**, since `containerBackground` belongs to
+whatever is now the root view. The ZStack needs an explicit `frame({ maxWidth: 1000, maxHeight:
+1000 })`, because a ZStack sizes to its largest child and its largest child would otherwise be a
+3pt circle. A large finite number rather than Infinity, for the reason the bar already uses one.
+
+**A FOURTH copied constant**, joining the four gradient stops, the teal and the white. `STARS` in
+`sky-card.tsx` is the original and the widget cannot import it. Same standing obligation, still
+unchecked by anything: if the field moves there, it moves here. The values are a touch larger and
+brighter than the card's, deliberately — a card is looked at and a widget is glanced at from arm's
+length, and 1.5pt at 0.3 opacity does not survive that.
+
 ### Free and ungated, and not in `PremiumFeature`
 
 Three reasons, in order of weight. A widget is the strongest retention surface an app has,

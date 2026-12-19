@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { SkyCard, Stars } from '@/components/sky-card';
+import { SITE_DOMAIN } from '@/constants/links';
 import { ThemedText } from '@/components/themed-text';
 import { Wordmark } from '@/components/wordmark';
 import { Radius } from '@/constants/theme';
@@ -60,13 +61,26 @@ export function ItineraryCard({
           the note in `share-card.tsx`. A trip name at 0.075 of a 380pt card
           is ~29pt and would be cropped top and bottom without it.
         */}
+        {/*
+          An unnamed trip is called `Nov-Dec 2026`, so printing the name
+          above the range said the same thing twice and said it less
+          precisely the first time. The precise range takes the big slot
+          instead and the small gold line goes — one date, at full
+          precision, in the position the eye lands on.
+
+          A named trip is unaffected and keeps both: `January family trip`
+          large with `Jan 9 - 16, 2027` under it, which is the shape this
+          block was designed for and the only one it was ever tested in.
+        */}
         <ThemedText
           style={[styles.name, { fontSize: nameSize, lineHeight: Math.round(nameSize * 1.2) }]}
           numberOfLines={2}
         >
-          {it.name}
+          {it.nameIsDerived ? it.dates : it.name}
         </ThemedText>
-        <ThemedText style={styles.dates}>{it.dates}</ThemedText>
+        {it.nameIsDerived ? null : (
+          <ThemedText style={styles.dates}>{it.dates}</ThemedText>
+        )}
         {/* One resort prints as a bare name. Two print with their ranges,
             because with two the dates are the only thing saying which
             nights are where. */}
@@ -134,6 +148,23 @@ export function ItineraryCard({
           </ThemedText>
         </View>
       ) : null}
+
+      {/*
+        **The wordmark cannot be a link, because this is a photograph.**
+        The card is captured with `captureRef` and shared as an image, so
+        Instagram, Messages and Facebook receive pixels — there is no
+        element left to attach a `Linking.openURL` to, and no anchor a
+        viewer could tap. Printing the domain is the only thing an image
+        can do: it is readable, memorable and typable, which is how a
+        poster has always had to work.
+
+        Bare, with no scheme, matching `itineraryText`'s sign-off — and
+        from `SITE_DOMAIN` rather than spelled out here, so the app has one
+        place that knows the address. The text share, which DOES autolink,
+        already carries it; the poster was the half that offered no way
+        back, and this is the acquisition surface of the two.
+      */}
+      <ThemedText style={styles.domain}>{SITE_DOMAIN}</ThemedText>
     </SkyCard>
   );
 }
@@ -148,6 +179,18 @@ const styles = StyleSheet.create({
   },
   title: { alignItems: 'center', gap: 2, marginTop: 18, marginBottom: 18 },
   name: { color: '#ffffff', fontWeight: '700', textAlign: 'center' },
+  /* Gold, quiet and centred under everything: the same role the sign-off
+     plays in the text share. 11pt is above the 9pt eyebrow because this one
+     has to survive being screenshotted and re-posted, which the eyebrow
+     does not — it is read once by somebody who already has the app. */
+  domain: {
+    color: '#E5B45F',
+    fontSize: 11,
+    fontWeight: '600',
+    textAlign: 'center',
+    marginTop: 14,
+    letterSpacing: 0.3,
+  },
   dates: { color: '#E5B45F', fontSize: 13, fontWeight: '600' },
   resort: { color: 'rgba(255,255,255,0.7)', fontSize: 12 },
 

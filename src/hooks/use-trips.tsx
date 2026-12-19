@@ -11,6 +11,7 @@ import {
 import { cleanStayOther, onePlaceToSleep } from '@/lib/booking';
 import { suggestedTripName } from '@/lib/calendar';
 import {
+  recordDeletion,
   todayISO,
   type DayKind,
   type Trip,
@@ -148,9 +149,23 @@ function useTripsStore() {
    */
   const deleteTrip = useCallback(
     async (id: string) => {
-      await db.runAsync('DELETE FROM trip_plans WHERE trip_id = ?', id);
-      await db.runAsync('DELETE FROM trip_days WHERE trip_id = ?', id);
-      await db.runAsync('DELETE FROM trips WHERE id = ?', id);
+      /* ONE tombstone, for the trip itself, because the server cascades.
+         `trip_plans` and `trip_days` both declare
+         `ON DELETE cascade` against `trips` in Postgres, so deleting the
+         parent there takes the children with it — and a tombstone per
+         child would be three DELETEs to accomplish what one already did.
+         Local SQLite is the opposite and declares no foreign keys at all,
+         which is why the three statements below are all still needed. */
+      const row = await db.getFirstAsync<{ synced_at: string | null }>(
+        'SELECT synced_at FROM trips WHERE id = ?',
+        id,
+      );
+      await db.withTransactionAsync(async () => {
+        await db.runAsync('DELETE FROM trip_plans WHERE trip_id = ?', id);
+        await db.runAsync('DELETE FROM trip_days WHERE trip_id = ?', id);
+        await db.runAsync('DELETE FROM trips WHERE id = ?', id);
+        await recordDeletion(db, 'trips', id, row?.synced_at != null);
+      });
       await refresh();
     },
     [db, refresh],
@@ -373,11 +388,21 @@ function useTripsStore() {
 
   const removePlan = useCallback(
     async (tripId: string, venueId: string) => {
-      await db.runAsync(
-        'DELETE FROM trip_plans WHERE trip_id = ? AND venue_id = ?',
+      /* Identified by the pair, deleted by the pair, but tombstoned by ID,
+         because the server is told `id in (...)` and nothing else. */
+      const row = await db.getFirstAsync<{ id: string; synced_at: string | null }>(
+        'SELECT id, synced_at FROM trip_plans WHERE trip_id = ? AND venue_id = ?',
         tripId,
         venueId,
       );
+      await db.withTransactionAsync(async () => {
+        await db.runAsync(
+          'DELETE FROM trip_plans WHERE trip_id = ? AND venue_id = ?',
+          tripId,
+          venueId,
+        );
+        if (row) await recordDeletion(db, 'trip_plans', row.id, row.synced_at != null);
+      });
       await refresh();
     },
     [db, refresh],
