@@ -1,5 +1,5 @@
 import { SITE_DOMAIN } from '@/constants/links';
-import { datesBetween, formatRange, parseISO } from '@/lib/calendar';
+import { datesBetween, formatRange, parseISO, suggestedTripName } from '@/lib/calendar';
 import { byTimeThenName, formatTime } from '@/lib/clock';
 import type { DayKind, Trip, TripDay, TripPlan } from '@/lib/local-db';
 
@@ -68,6 +68,21 @@ export type Itinerary = {
   /** `March 14 – 21, 2027`. */
   dates: string;
   /**
+   * Whether `name` is just the dates again.
+   *
+   * A trip is born called `Nov-Dec 2026` — `suggestedTripName` derives it
+   * from the dates and `renameTrip` falls back to it — so a trip nobody has
+   * renamed carries a name that says strictly less than `dates` does. Both
+   * outputs printed them one above the other, which reads as the sender not
+   * knowing their own trip: "Nov-Dec 2026" over "Nov 27 - Dec 4, 2026".
+   *
+   * Resolved HERE rather than in either formatter, because a rule about
+   * what to print is exactly the kind that gets fixed in the poster and
+   * forgotten in the text — and the text is the half nobody looks at,
+   * being the one that goes in the group chat.
+   */
+  nameIsDerived: boolean;
+  /**
    * Where you sleep, in order, already formatted.
    *
    * Nought, one or two entries — a split stay is two hotels and the schema
@@ -95,6 +110,36 @@ function dayLabel(iso: string): string {
   // silently wrong, and only for some users.
   const weekday = WEEKDAY[new Date(Date.UTC(p.year, p.month, p.day)).getUTCDay()];
   return `${weekday} ${p.day}`;
+}
+
+/**
+ * Is this trip name just the dates again?
+ *
+ * Dash-insensitive, and the asymmetry is the reason to be. Failing to match
+ * means the duplicated date comes back, which is the reported bug; matching
+ * too eagerly means a trip somebody deliberately named after its dates shows
+ * them once instead of twice, which is not a bug at all. So the comparison
+ * folds every dash to one character and collapses whitespace — which also
+ * catches a name TYPED as "Nov - Dec 2026" rather than derived.
+ *
+ * `suggestedTripName` has only ever emitted an en dash, checked through the
+ * file's whole history rather than assumed, so this is insurance against a
+ * future spelling and not a past one. An empty name counts as derived:
+ * there is nothing to show, and the dates are what it falls back to anyway.
+ */
+function sameAsDates(name: string, derived: string): boolean {
+  const fold = (v: string) =>
+    v
+      .replace(/[\u2010-\u2015]/g, '-')
+      // Spaces AROUND the dash go too, so `Nov-Dec 2026` and `Nov – Dec 2026`
+      // are one string. Without this the fold catches the dash character and
+      // not its spacing, which is the half a person typing by hand varies.
+      .replace(/\s*-\s*/g, '-')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+  const n = fold(name);
+  return n === '' || n === fold(derived);
 }
 
 export function buildItinerary({
@@ -200,6 +245,11 @@ export function buildItinerary({
   return {
     name: trip.name,
     dates: formatRange(trip.start_date, trip.end_date),
+    /* Trimmed on both sides: `renameTrip` stores a trimmed string, but a
+       name written before it existed may not be, and a trailing space is
+       not a rename. An empty name counts as derived — there is nothing to
+       show, and the dates are what it would fall back to anyway. */
+    nameIsDerived: sameAsDates(trip.name, suggestedTripName(trip.start_date, trip.end_date)),
     stays,
     days: itineraryDays,
     unplaced,
@@ -226,7 +276,8 @@ export function buildItinerary({
  * somebody is about to try to make a reservation you already hold.
  */
 export function itineraryText(it: Itinerary, { includeDining }: { includeDining: boolean }): string {
-  const out: string[] = [it.name, it.dates];
+  // Just the dates when the name is only the dates again; see `nameIsDerived`.
+  const out: string[] = it.nameIsDerived ? [it.dates] : [it.name, it.dates];
   // One resort prints as a bare name; two print with their ranges, because
   // with two the dates are the only thing that says which is which.
   if (it.stays.length === 1) out.push(it.stays[0].name);

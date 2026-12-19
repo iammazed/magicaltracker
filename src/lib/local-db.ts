@@ -22,7 +22,7 @@ import { seedCatalogIfNeeded, syncCatalogSchema } from '@/lib/catalog-db';
 export const DATABASE_NAME = 'magicaltracker.db';
 
 /** Bump when the schema below changes, and add a matching step in migrate(). */
-const SCHEMA_VERSION = 13;
+const SCHEMA_VERSION = 14;
 
 export async function migrate(db: SQLiteDatabase) {
   // WAL keeps reads fast while a write is in flight, which matters when the
@@ -425,6 +425,55 @@ export async function migrate(db: SQLiteDatabase) {
     version = 13;
   }
 
+  if (version < 14) {
+    await db.execAsync(`
+      -- Rows this device has deleted, so the server can be told.
+      --
+      -- ## Without this, every delete in the app undoes itself
+      --
+      -- \`pull()\` is a FULL table fetch — no cursor, no watermark — and it
+      -- inserts anything the server has that SQLite does not. A deleted row
+      -- is, by definition, exactly that. So for a signed-in user, deleting
+      -- a trip, a visit, a stay, a restaurant off a trip, or un-ticking a
+      -- quest step survived only until the next foreground, and then came
+      -- back — stamped \`synced_at\` by \`insertPulled\`, so it looked
+      -- healthy and was never pushed again. Guests were unaffected, which
+      -- is why it went unreported through a whole round of testing.
+      --
+      -- ## A tombstone, not a \`deleted_at\` column
+      --
+      -- A soft-delete column on each table would mean every reader in the
+      -- app growing a \`WHERE deleted_at IS NULL\`, and a reader that forgot
+      -- would show a deleted trip. One table nobody reads but \`push()\`
+      -- cannot be forgotten that way, and it keeps the deleted rows
+      -- genuinely gone from the tables they came from.
+      --
+      -- ## Only for rows the server has actually seen
+      --
+      -- \`recordDeletion\` writes nothing when the row's \`synced_at\` is null:
+      -- the server has never heard of it, so there is nothing to tell. That
+      -- keeps this table empty for guests, who are every user today.
+      --
+      -- ## Rows are removed once pushed, not kept
+      --
+      -- A tombstone's whole job is done the moment the server confirms, so
+      -- keeping it would grow a table forever for nothing. The one thing
+      -- that WOULD need them kept is a second device learning about a
+      -- delete it did not make, and that needs server-side tombstones it
+      -- can read — a different design, deliberately not built here.
+      CREATE TABLE IF NOT EXISTS deletions (
+        id         TEXT PRIMARY KEY NOT NULL,
+        table_name TEXT NOT NULL,
+        row_id     TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        synced_at  TEXT,
+        UNIQUE (table_name, row_id)
+      );
+      CREATE INDEX IF NOT EXISTS deletions_pending_idx ON deletions (synced_at);
+    `);
+    version = 14;
+  }
+
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 
   // The catalog tables are NOT governed by the ladder above, and must not be.
@@ -604,6 +653,42 @@ export async function setSetting(db: SQLiteDatabase, key: string, value: string)
 
 /** Today in the device's own timezone — a guest logging dinner at 11pm in
  *  Florida means today, not tomorrow in UTC. */
+/**
+ * Remember that a row was deleted, so `push()` can tell the server.
+ *
+ * **Call this in the same transaction as the DELETE.** A tombstone written
+ * after a commit that then fails is a delete the server is told about and
+ * the device still shows; one written before is a row the server keeps and
+ * the device has lost. Neither is recoverable, and the transaction makes
+ * the pair atomic.
+ *
+ * **Nothing is written for a row the server has never seen.** An unsynced
+ * row cannot exist remotely — push order makes that true even for children,
+ * since a `trip_plans` row cannot reach the server ahead of its trip without
+ * failing a foreign key — so a tombstone for one would be a no-op DELETE on
+ * every sync until it was pruned. Read the row BEFORE deleting it.
+ *
+ * `INSERT OR REPLACE` rather than `INSERT`: deleting a row, having it pulled
+ * back by an older build, and deleting it again must not fail on the unique
+ * constraint. The newer tombstone is the one to keep.
+ */
+export async function recordDeletion(
+  db: SQLiteDatabase,
+  table: string,
+  rowId: string,
+  wasSynced: boolean,
+): Promise<void> {
+  if (!wasSynced) return;
+  await db.runAsync(
+    `INSERT OR REPLACE INTO deletions (id, table_name, row_id, created_at, synced_at)
+     VALUES (?, ?, ?, ?, NULL)`,
+    `${table}:${rowId}`,
+    table,
+    rowId,
+    new Date().toISOString(),
+  );
+}
+
 export function todayISO(): string {
   const d = new Date();
   const local = new Date(d.getTime() - d.getTimezoneOffset() * 60_000);

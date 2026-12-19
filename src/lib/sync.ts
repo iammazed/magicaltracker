@@ -55,6 +55,12 @@ const USER_TABLES = [
   'visits',
   'stays',
   'trips',
+  // Tombstones belong to the account that made them. Pushed under a
+  // different account they would delete nothing — every statement is
+  // scoped `.eq('user_id', userId)` — but they would retry on every sync
+  // forever, and a pending delete counted against the wrong user makes
+  // the backup card wrong too.
+  'deletions',
 ] as const;
 
 /* ── Row shapes ───────────────────────────────────────────────────────── */
@@ -165,8 +171,80 @@ async function pushTable<T extends { id: string }>(
   return rows.length;
 }
 
+/**
+ * Tell the server what this device deleted.
+ *
+ * **This runs before any upsert, and before `pull()` — which is the whole
+ * fix.** `pull()` re-inserts anything the server holds that SQLite does not,
+ * so a delete that has not reached the server yet is a delete that is about
+ * to be undone. Deleting first closes that window, and because `sync()`
+ * awaits `push()` before `pull()` inside one `try`, a delete that FAILS to
+ * reach the server aborts the whole cycle rather than being followed by the
+ * pull that would resurrect the row.
+ *
+ * Grouped per table and sent as one `in` per table, children before parents,
+ * matching `USER_TABLES`. The order barely matters — a parent's delete
+ * cascades server-side, which only makes a child's own delete a no-op — but
+ * a no-op is not an error and the order costs nothing to get right.
+ *
+ * **The tombstone is removed, not marked.** Everywhere else in this file
+ * `synced_at` is stamped after the server confirms, because the row is still
+ * the app's data; a tombstone is not data and has no reader once it has been
+ * delivered. Removing it after confirmation keeps the same crash safety: an
+ * interruption between the DELETE and this statement re-sends it next time,
+ * and deleting an already-deleted row is a no-op.
+ */
+async function pushDeletions(db: SQLiteDatabase, userId: string): Promise<number> {
+  const rows = await db.getAllAsync<{ id: string; table_name: string; row_id: string }>(
+    'SELECT id, table_name, row_id FROM deletions WHERE synced_at IS NULL',
+  );
+  if (!rows.length) return 0;
+
+  let done = 0;
+  for (const table of USER_TABLES) {
+    if (table === 'deletions') continue;
+    const mine = rows.filter((r) => r.table_name === table);
+    if (!mine.length) continue;
+
+    const { error } = await supabase
+      .from(table)
+      .delete()
+      .in('id', mine.map((r) => r.row_id))
+      // Belt and braces over RLS, which already scopes every policy to the
+      // caller. A tombstone naming a row this user does not own deletes
+      // nothing either way, and saying so here makes that explicit at the
+      // one call site in the app that issues a DELETE.
+      .eq('user_id', userId);
+    if (error) throw new Error(`${table} delete: ${error.message}`);
+
+    const ids = mine.map((r) => r.id);
+    await db.runAsync(
+      `DELETE FROM deletions WHERE id IN (${ids.map(() => '?').join(',')})`,
+      ...ids,
+    );
+    done += mine.length;
+  }
+
+  /* A tombstone naming a table that is no longer pushed would otherwise sit
+     here being retried forever. Dropping it is right: whatever it referred
+     to is not something this build syncs. */
+  const known = new Set<string>(USER_TABLES);
+  const orphans = rows.filter((r) => !known.has(r.table_name)).map((r) => r.id);
+  if (orphans.length) {
+    await db.runAsync(
+      `DELETE FROM deletions WHERE id IN (${orphans.map(() => '?').join(',')})`,
+      ...orphans,
+    );
+  }
+
+  return done;
+}
+
 async function push(db: SQLiteDatabase, userId: string): Promise<number> {
   let total = 0;
+
+  // Before everything, for the reasons on `pushDeletions`.
+  total += await pushDeletions(db, userId);
 
   const trips = await db.getAllAsync<LocalTrip>(
     'SELECT * FROM trips WHERE synced_at IS NULL',
@@ -465,10 +543,17 @@ export async function syncNow(
      * honest.
      */
     const [{ synced }] = await db.getAllAsync<{ synced: number }>(
+      // `trip_days` was missing from this probe, which is the exact fault
+      // the agreements warn about for a newly synced table: a device that
+      // had only ever synced day rows read as a fresh guest, so another
+      // account's rows survived a sign-in instead of being wiped.
+      // `deletions` is deliberately NOT here — a delivered tombstone is
+      // removed rather than marked, so it could never contribute.
       `SELECT (SELECT count(*) FROM visits          WHERE synced_at IS NOT NULL) +
               (SELECT count(*) FROM stays           WHERE synced_at IS NOT NULL) +
               (SELECT count(*) FROM trips           WHERE synced_at IS NOT NULL) +
               (SELECT count(*) FROM trip_plans      WHERE synced_at IS NOT NULL) +
+              (SELECT count(*) FROM trip_days       WHERE synced_at IS NOT NULL) +
               (SELECT count(*) FROM challenge_marks WHERE synced_at IS NOT NULL) AS synced`,
     );
     const foreignDevice = owner !== userId && synced > 0;
@@ -519,12 +604,19 @@ export async function clearOwner(db: SQLiteDatabase): Promise<void> {
 /** How much is waiting to go up. Drives the "N not backed up yet" line. */
 export async function pendingCount(db: SQLiteDatabase): Promise<number> {
   const rows = await db.getAllAsync<{ n: number }>(
+    // A PENDING DELETE IS PENDING WORK. Without the last line the backup
+    // card says everything is uploaded while a delete waits to be sent —
+    // and then the row it names reappears, which is the worst possible
+    // moment to have claimed to be in sync. `trip_days` was missing here
+    // too, so a trip's days alone never counted as unbacked-up.
     `SELECT
        (SELECT count(*) FROM visits          WHERE synced_at IS NULL) +
        (SELECT count(*) FROM stays           WHERE synced_at IS NULL) +
        (SELECT count(*) FROM trips           WHERE synced_at IS NULL) +
        (SELECT count(*) FROM trip_plans      WHERE synced_at IS NULL) +
-       (SELECT count(*) FROM challenge_marks WHERE synced_at IS NULL) AS n`,
+       (SELECT count(*) FROM trip_days       WHERE synced_at IS NULL) +
+       (SELECT count(*) FROM challenge_marks WHERE synced_at IS NULL) +
+       (SELECT count(*) FROM deletions       WHERE synced_at IS NULL) AS n`,
   );
   return rows[0]?.n ?? 0;
 }
